@@ -2,6 +2,8 @@ package com.example.data.db
 
 import android.content.Context
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.data.model.*
 import kotlinx.coroutines.flow.Flow
 
@@ -94,8 +96,8 @@ interface PayeeLedgerDao {
     @Query("SELECT COUNT(*) FROM payee_ledger")
     suspend fun getPayeeCount(): Int
 
-    @Query("UPDATE payee_ledger SET isTrustVerified = :trusted WHERE LOWER(upiId) = LOWER(:upiId)")
-    suspend fun setTrustStatus(upiId: String, trusted: Boolean)
+    @Query("UPDATE payee_ledger SET isTrustVerified = :known WHERE LOWER(upiId) = LOWER(:upiId)")
+    suspend fun setUserKnownMark(upiId: String, known: Boolean)
 }
 
 @Database(
@@ -107,7 +109,7 @@ interface PayeeLedgerDao {
         CheckHistoryEntity::class,
         PayeeLedgerEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -119,6 +121,13 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun payeeLedgerDao(): PayeeLedgerDao
 
     companion object {
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE payee_ledger ADD COLUMN provenance TEXT NOT NULL DEFAULT 'UNKNOWN_LEGACY'")
+                db.execSQL("UPDATE payee_ledger SET provenance = 'DEMO_SYNTHETIC', isTrustVerified = 0 WHERE LOWER(upiId) IN ('mother.family@oksbi', 'sbpdcl.billpay@sbi', 'sharma.kirana@icici')")
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -129,6 +138,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "satarkpay_database"
                 )
+                .addMigrations(MIGRATION_2_3)
                 .fallbackToDestructiveMigration()
                 .build()
                 INSTANCE = instance

@@ -1,17 +1,17 @@
 package com.example.engine
 
 enum class AttackChainRiskTier(val label: String) {
-    LOW_SAFE("NO KNOWN RISK SIGNALS"),
+    LOW_SAFE("NO LISTED RISK SIGNALS"),
     CAUTION("VERIFY RECIPIENT"),
     HIGH_RISK("HIGH RISK DETECTED"),
-    CRITICAL_BLOCKED("ATTACK CHAIN BLOCKED")
+    CRITICAL_BLOCKED("HANDOFF WITHHELD · CRITICAL SIGNALS")
 }
 
 data class AttackChainSignal(
     val title: String,
     val description: String,
     val severity: AttackChainRiskTier,
-    val provenance: String // "LIVE ON DEVICE", "PAYEE LEDGER", "COMMUNICATION CONTEXT", "POLICY ENGINE"
+    val provenance: String // Local source label; all contextual inputs are user-provided or synthetic.
 )
 
 data class AttackChainEvaluation(
@@ -29,8 +29,9 @@ data class AttackChainEvaluation(
 )
 
 enum class PaymentSourceChannel(val label: String) {
-    DIRECT_SHOP_QR("Physical POS / Shop QR"),
-    SAVED_CONTACT("Saved Contact"),
+    DIRECT_SHOP_QR("In-person request (self-reported)"),
+    UNVERIFIED_QR("Scanned QR (recipient unverified)"),
+    SAVED_CONTACT("Saved Contact (self-reported)"),
     WHATSAPP_UNSAVED("WhatsApp (Unsaved Number)"),
     TELEGRAM("Telegram Group / Channel"),
     UNKNOWN_SMS("Unknown SMS Alert")
@@ -51,7 +52,7 @@ object UnifiedAttackChainEngine {
         amount: Long,
         isFirstTimePayee: Boolean,
         knownPayeeTxnCount: Int,
-        isTrustVerified: Boolean,
+        isUserMarkedKnown: Boolean,
         sourceChannel: PaymentSourceChannel,
         isActiveCall: Boolean,
         chatTextSnippet: String = "",
@@ -62,6 +63,7 @@ object UnifiedAttackChainEngine {
         var baseScore = 5
         val lowerSnippet = chatTextSnippet.lowercase()
         val matchedUrgencyWords = URGENCY_KEYWORDS.filter { lowerSnippet.contains(it) }
+        // A local contact mark is not identity/payment verification and never reduces risk.
 
         // 1. Payee Ledger Signal
         if (isFirstTimePayee) {
@@ -69,7 +71,7 @@ object UnifiedAttackChainEngine {
             signals.add(
                 AttackChainSignal(
                     title = "First-Time Payee (New VPA)",
-                    description = "This UPI ID ($payeeUpi) was not found in your trusted transaction history. Zero past transfers.",
+                    description = "SatarkPay has no provider-confirmed payment history for this UPI ID. Local records and demo samples do not confirm settlement.",
                     severity = AttackChainRiskTier.CAUTION,
                     provenance = "PAYEE LEDGER"
                 )
@@ -78,8 +80,8 @@ object UnifiedAttackChainEngine {
             baseScore -= 15
             signals.add(
                 AttackChainSignal(
-                    title = "Known & Verified Payee",
-                    description = "$knownPayeeTxnCount previous successful payments recorded. Trust history verified on-device.",
+                    title = "Prior Local Record (Unverified)",
+                    description = "$knownPayeeTxnCount local records exist. They are not proof of payment completion or recipient identity; check your UPI/bank app.",
                     severity = AttackChainRiskTier.LOW_SAFE,
                     provenance = "PAYEE LEDGER"
                 )
@@ -91,10 +93,10 @@ object UnifiedAttackChainEngine {
             baseScore += 45
             signals.add(
                 AttackChainSignal(
-                    title = "Ongoing Voice / Video Call",
-                    description = "You are on a call while starting this transfer. Digital-arrest and fake-KYC scams keep the victim on a live call while they pay.",
+                    title = "User-Reported Ongoing Call Context",
+                    description = "Call context was selected for this screen; SatarkPay does not observe or detect active calls.",
                     severity = AttackChainRiskTier.CRITICAL_BLOCKED,
-                    provenance = "LIVE ON DEVICE"
+                    provenance = "USER INPUT"
                 )
             )
         }
@@ -104,10 +106,10 @@ object UnifiedAttackChainEngine {
             baseScore += 35
             signals.add(
                 AttackChainSignal(
-                    title = "Device Security Risk / Remote Tool Present",
-                    description = "Screen-sharing, remote access tool, or high-risk accessibility permissions detected on device.",
+                    title = "User-Reported Remote-Tool Context",
+                    description = "This context was selected for the screen; SatarkPay does not scan installed apps or accessibility permissions.",
                     severity = AttackChainRiskTier.HIGH_RISK,
-                    provenance = "LIVE ON DEVICE"
+                    provenance = "USER INPUT"
                 )
             )
         }
@@ -118,10 +120,10 @@ object UnifiedAttackChainEngine {
                 baseScore += 30
                 signals.add(
                     AttackChainSignal(
-                        title = "Telegram Origin Payment",
-                        description = "Payment request originated from Telegram. SEBI & MHA advise that prepaid task and crypto channels carry extreme fraud risk.",
-                        severity = AttackChainRiskTier.HIGH_RISK,
-                        provenance = "COMMUNICATION CONTEXT"
+                    title = "User-Selected Telegram Context",
+                    description = "Telegram context was selected by the user. It does not prove where a payment request originated.",
+                    severity = AttackChainRiskTier.HIGH_RISK,
+                    provenance = "USER INPUT"
                     )
                 )
             }
@@ -129,10 +131,10 @@ object UnifiedAttackChainEngine {
                 baseScore += 20
                 signals.add(
                     AttackChainSignal(
-                        title = "Unsaved WhatsApp Sender",
-                        description = "Chat originated from an unsaved number. Government and banks never send payment links over personal WhatsApp.",
-                        severity = AttackChainRiskTier.CAUTION,
-                        provenance = "COMMUNICATION CONTEXT"
+                    title = "User-Selected Unsaved WhatsApp Context",
+                    description = "This communication context was selected by the user; sender identity and origin are not checked.",
+                    severity = AttackChainRiskTier.CAUTION,
+                    provenance = "USER INPUT"
                     )
                 )
             }
@@ -140,21 +142,31 @@ object UnifiedAttackChainEngine {
                 baseScore += 25
                 signals.add(
                     AttackChainSignal(
-                        title = "Unverified SMS Alert",
-                        description = "Direct payment request via SMS without standard bank verification headers.",
+                    title = "User-Selected SMS Context",
+                    description = "This communication context was selected by the user; no message headers are inspected.",
+                    severity = AttackChainRiskTier.CAUTION,
+                    provenance = "USER INPUT"
+                    )
+                )
+            }
+            PaymentSourceChannel.UNVERIFIED_QR -> {
+                baseScore += 20
+                signals.add(
+                    AttackChainSignal(
+                        title = "QR Recipient Not Independently Verified",
+                        description = "QR contents were decoded, but SatarkPay has not verified the payee, merchant, or payment. Match the name and amount in your UPI app.",
                         severity = AttackChainRiskTier.CAUTION,
-                        provenance = "COMMUNICATION CONTEXT"
+                        provenance = "QR INPUT"
                     )
                 )
             }
             PaymentSourceChannel.DIRECT_SHOP_QR, PaymentSourceChannel.SAVED_CONTACT -> {
-                baseScore -= 10
                 signals.add(
                     AttackChainSignal(
-                        title = "Physical POS / Saved Contact",
-                        description = "Direct physical merchant QR or saved contact verification.",
-                        severity = AttackChainRiskTier.LOW_SAFE,
-                        provenance = "COMMUNICATION CONTEXT"
+                    title = "User-Reported In-Person / Saved-Contact Context",
+                        description = "This context was selected by the user; it does not verify the recipient or payment.",
+                        severity = AttackChainRiskTier.CAUTION,
+                        provenance = "USER INPUT"
                     )
                 )
             }
@@ -165,10 +177,10 @@ object UnifiedAttackChainEngine {
             baseScore += 25
             signals.add(
                 AttackChainSignal(
-                    title = "Coercion / Urgency Keywords Detected",
-                    description = "Detected trigger words: ${matchedUrgencyWords.joinToString(", ")}. Fake authority pressure detected.",
+                    title = "Urgency Keyword Pattern",
+                    description = "Matched local terms: ${matchedUrgencyWords.joinToString(", ")}. A text match is not proof of fraud or sender identity.",
                     severity = AttackChainRiskTier.HIGH_RISK,
-                    provenance = "POLICY ENGINE"
+                    provenance = "LOCAL HEURISTIC"
                 )
             )
         }
@@ -190,15 +202,15 @@ object UnifiedAttackChainEngine {
 
         // Correlate into explainable verdicts
         return when {
-            // Lethal Combination: Active Call + First Time Payee
+            // User-reported call context plus no provider-confirmed payee history.
             isActiveCall && isFirstTimePayee -> {
                 AttackChainEvaluation(
                     riskTier = AttackChainRiskTier.CRITICAL_BLOCKED,
                     score = clampedScore.coerceAtLeast(92),
-                    headline = "🚨 Digital Arrest Trap: Active Call + Unknown Payee",
-                    explanation = "An unknown caller is coercing you to transfer money to an unfamiliar UPI account ($payeeUpi) during a live call. Disconnect the call immediately and do not transfer funds!",
-                    hindiVoiceSummary = "चेतावनी! लाइव कॉल पर किसी अनजान खाते में पैसे ना भेजें। तुरंत कॉल काटें।",
-                    englishVoiceSummary = "Warning! Do not transfer funds to an unknown account during an active call. Hang up immediately.",
+                    headline = "🚨 User-Reported Call Context + No Provider History",
+                    explanation = "You selected call context for this screen. SatarkPay does not confirm caller identity or monitor the call. Do not pay under pressure; verify independently.",
+                    hindiVoiceSummary = "आपने कॉल के दौरान भुगतान का संदर्भ चुना है। दबाव में भुगतान न करें; प्रेषक की स्वतंत्र रूप से जांच करें।",
+                    englishVoiceSummary = "Call context was selected here; the caller is not verified. Do not pay under pressure; check independently.",
                     signals = signals,
                     recommendedAction = "IMMEDIATE_CANCEL_1930",
                     correlationSignature = "Active Call + First-Time Payee + High Coercion",
@@ -207,15 +219,15 @@ object UnifiedAttackChainEngine {
                 )
             }
 
-            // High Risk: Telegram Task or Urgent SMS with first-time payee
+            // High risk: user-selected channel or matched urgency terms plus no provider history.
             (sourceChannel == PaymentSourceChannel.TELEGRAM || matchedUrgencyWords.isNotEmpty()) && isFirstTimePayee -> {
                 AttackChainEvaluation(
                     riskTier = AttackChainRiskTier.HIGH_RISK,
                     score = clampedScore.coerceAtLeast(78),
                     headline = "⚠️ Unverified Online Source + Unknown Beneficiary",
-                    explanation = "This payment matches prepaid task or utility disconnection scam patterns. Take a 15-minute cooling period before proceeding.",
-                    hindiVoiceSummary = "सावधान! ऑनलाइन चैट से मिले इस खाते पर फ्रॉड का खतरा है। 15 मिनट रुकें।",
-                    englishVoiceSummary = "Caution! High fraud risk detected from unverified chat link. A 15-minute cooling delay is recommended.",
+                    explanation = "A user-selected Telegram context or local urgency-term match was found. This does not confirm the request origin or prove fraud. Pause and verify independently.",
+                    hindiVoiceSummary = "इस स्क्रीन पर चुना गया चैनल या कुछ जल्दबाज़ी वाले शब्द मिले हैं। इससे धोखाधड़ी साबित नहीं होती; स्वतंत्र रूप से जांचें।",
+                    englishVoiceSummary = "A selected channel or urgency-term match was found; it does not prove fraud. Pause and verify independently.",
                     signals = signals,
                     recommendedAction = "COOLING_15MIN",
                     correlationSignature = "Unsaved Source + Urgency Pressure + First-Time Payee",
@@ -241,15 +253,31 @@ object UnifiedAttackChainEngine {
                 )
             }
 
+            sourceChannel == PaymentSourceChannel.UNVERIFIED_QR -> {
+                AttackChainEvaluation(
+                    riskTier = AttackChainRiskTier.CAUTION,
+                    score = clampedScore.coerceIn(35, 60),
+                    headline = "🟡 QR CONTENT DECODED · RECIPIENT UNVERIFIED",
+                    explanation = "Decoding a QR only reads its fields. It does not authenticate the recipient, merchant, or payment. Match the name and amount in your UPI app before approving.",
+                    hindiVoiceSummary = "क्यूआर से केवल जानकारी पढ़ी गई है; प्रेषक या भुगतान सत्यापित नहीं है। यूपीआई ऐप में नाम और राशि जांचें।",
+                    englishVoiceSummary = "QR fields were decoded, not verified. Check the recipient name and amount in your UPI app.",
+                    signals = signals,
+                    recommendedAction = "VERIFY_IN_UPI_APP",
+                    correlationSignature = "Decoded QR · Recipient Not Independently Verified",
+                    isFirstTimePayee = isFirstTimePayee,
+                    blockPayment = false
+                )
+            }
+
             // Moderate Caution: First time payee but no call or threat
             isFirstTimePayee -> {
                 AttackChainEvaluation(
                     riskTier = AttackChainRiskTier.CAUTION,
                     score = clampedScore.coerceIn(35, 60),
-                    headline = "🟡 First-Time Beneficiary Verification Required",
-                    explanation = "You have never paid this UPI ID ($payeeUpi) before. Please double-check the recipient name and account details.",
-                    hindiVoiceSummary = "आप इस खाते में पहली बार पैसे भेज रहे हैं। नाम और नंबर की जांच अवश्य करें।",
-                    englishVoiceSummary = "First-time payee. Please verify the account holder name before proceeding.",
+                    headline = "🟡 No Provider-Confirmed History",
+                    explanation = "This screen has no provider-confirmed history for $payeeUpi; it cannot know whether you paid through another app. Check the recipient name and amount in your UPI app.",
+                    hindiVoiceSummary = "इस स्क्रीन पर भुगतान का प्रदाता-पुष्ट रिकॉर्ड नहीं है। दूसरे ऐप से भुगतान हुआ था या नहीं, यह इसे पता नहीं; यूपीआई ऐप में नाम और राशि जांचें।",
+                    englishVoiceSummary = "No provider-confirmed history is available here. Check the recipient name and amount in your UPI app.",
                     signals = signals,
                     recommendedAction = "VERIFY_2MIN",
                     correlationSignature = "First-Time Payee Ledger Warning",
@@ -258,18 +286,18 @@ object UnifiedAttackChainEngine {
                 )
             }
 
-            // Low Risk: Known payee, normal conditions
+            // Prior provider record, with no other listed high-risk context.
             else -> {
                 AttackChainEvaluation(
                     riskTier = AttackChainRiskTier.LOW_SAFE,
                     score = clampedScore.coerceAtMost(25),
-                    headline = "✅ Known Beneficiary • No Known Risk Signals Found",
-                    explanation = "Payee ($payeeUpi) matches your local transaction history ($knownPayeeTxnCount previous transfers). No active coercion signals detected. Always confirm amount and payee name on your bank screen before entering PIN.",
-                    hindiVoiceSummary = "यह एक पुराना परिचित खाता है। पेमेंट से पहले बैंक स्क्रीन पर नाम और राशि अवश्य जांचें।",
-                    englishVoiceSummary = "Known recipient with no scam signals detected. Confirm name and amount before entering your PIN.",
+                    headline = "No High-Risk Signals Listed",
+                    explanation = "No current risk signals were found by this heuristic check. This does not verify the recipient, merchant, or payment. Confirm the amount and payee in your UPI/bank app before entering a PIN.",
+                    hindiVoiceSummary = "कुछ प्रमुख जोखिम संकेत नहीं मिले। यह पहचान या भुगतान सत्यापन नहीं है; बैंक ऐप में नाम और राशि जांचें।",
+                    englishVoiceSummary = "No known risk signals were found. This is not recipient verification; confirm the name and amount in your bank app.",
                     signals = signals,
                     recommendedAction = "VERIFY_AND_PROCEED",
-                    correlationSignature = "Known Payee History + No High-Risk Context",
+                    correlationSignature = "Prior Provider Record + No High-Risk Context",
                     isFirstTimePayee = false,
                     blockPayment = false
                 )

@@ -77,24 +77,23 @@
 
 </div>
 
-<h2>Payee memory, without a contact list</h2>
+<h2>Sample payee ledger · synthetic demo data</h2>
 <p class="lede small">
-  The ledger knows whether you have paid this handle before, and roughly how
-  much you usually send — without storing the handle itself. It keeps a
-  fingerprint, and the fingerprint is useless on its own.
+  This page cannot read your UPI or bank history. The rows below are invented
+  examples; their fingerprints are display-only and do not prove an identity,
+  prior payment, or trustworthiness.
 </p>
 <div class="card" style="margin-top:14px; overflow:hidden">
   <table>
     <thead>
-      <tr><th>Payee (as shown)</th><th>Fingerprint kept on device</th><th>Seen before</th><th class="num">Amount</th><th>Signals</th></tr>
+      <tr><th>Sample payee</th><th>Demo fingerprint (not security-grade)</th><th>Sample history</th><th class="num">Amount</th><th>Signals</th></tr>
     </thead>
     <tbody id="ledger"></tbody>
   </table>
 </div>
 <p class="small faint" style="margin-top:10px">
-  Sample ledger, generated locally so the page has something real to reason
-  about. In the shipped app this table is your own payment history, read from
-  the notification stream on the device.
+  Synthetic sample rows for demonstration only. SatarkPay does not read bank
+  notifications or confirm previous payments in this build.
 </p>
 
 <script src="assets/data.js"></script>
@@ -134,12 +133,12 @@
   var stats = SP.ledgerStats(SP.SAMPLE_LEDGER);
   SP.$('#ledger').innerHTML = stats.rows.map(function (r) {
     var badge = { ok: 'b-live', warn: 'b-demo', bad: 'b-bad' }[r.level];
-    var word = { ok: 'Clean', warn: 'Check', bad: 'Flagged' }[r.level];
+    var word = { ok: 'No rule flags', warn: 'Rule flag', bad: 'Rule flags' }[r.level];
     return '<tr>' +
       '<td><span class="mono">' + SP.esc(SP.redact(r.vpa)) + '</span>' +
-        '<div class="small faint">' + SP.esc(r.whose) + ' · ' + SP.esc(r.when) + '</div></td>' +
+        '<div class="small faint">' + SP.esc(r.whose) + ' · ' + SP.esc(r.when) + ' · ' + SP.esc(r.provenance) + '</div></td>' +
       '<td class="mono small muted">' + r.fp + '</td>' +
-      '<td>' + (r.known ? '<span class="badge b-live">yes</span>' : '<span class="badge b-bad">first time</span>') + '</td>' +
+      '<td>' + (r.known ? '<span class="badge b-demo">sample says prior</span>' : '<span class="badge b-bad">sample says first</span>') + '</td>' +
       '<td class="num">' + SP.money(r.amt) + '</td>' +
       '<td><span class="badge ' + badge + '">' + word + '</span>' +
         '<div class="small faint" style="margin-top:4px">' + (r.flags.length ? SP.esc(r.flags.join(' · ')) : 'nothing structural') + '</div></td>' +
@@ -212,7 +211,7 @@
           }).join('') + '</div>' +
           (vpBlock(payee) || '') +
           '<div class="row" style="margin-top:22px">' +
-            '<a class="btn primary" href="evidence.html">Build an evidence pack</a>' +
+            '<a class="btn primary" href="evidence.html">Build an incident-note draft</a>' +
             '<a class="btn ghost" href="library.html">Read the pattern behind this</a>' +
           '</div>' +
         '</div>' +
@@ -254,17 +253,16 @@
 
     if (r.coolSeconds === 0) {
       g.innerHTML =
-        '<div class="note">Nothing structural fired. Press pay when you are ready — ' +
-        'and check that the name your app shows matches the name you were told.</div>' +
-        '<button class="btn primary" style="margin-top:12px" id="pay">Pay</button>';
+        '<div class="note">No listed risk signal fired. This demo cannot open a UPI app or make a payment; the button only displays a handoff notice.</div>' +
+      '<button class="btn primary" style="margin-top:12px" id="pay">Simulate UPI handoff</button>';
       SP.$('#pay').addEventListener('click', paid);
       return;
     }
 
     var left = r.coolSeconds;
     g.innerHTML = '<div class="note warn" id="coolNote">Cooling off — ' + left +
-      ' seconds. Read the signals above while you wait. Nothing is wrong with waiting.</div>' +
-      '<button class="btn primary locked" style="margin-top:12px" id="pay" disabled>Pay in ' + left + 's</button>';
+      ' seconds. Read the signals above while you wait. This demo will not initiate a transfer.</div>' +
+      '<button class="btn primary locked" style="margin-top:12px" id="pay" disabled>Simulate UPI handoff in ' + left + 's</button>';
 
     coolTimer = setInterval(function () {
       left -= 1;
@@ -276,20 +274,18 @@
         note.textContent = 'Cooling off finished. The decision is still yours — the signals have not changed.';
         btn.className = 'btn primary';
         btn.disabled = false;
-        btn.textContent = 'Pay';
+        btn.textContent = 'Simulate UPI handoff';
         btn.addEventListener('click', paid);
       } else {
         note.textContent = 'Cooling off — ' + left + ' seconds. Read the signals above while you wait.';
-        btn.textContent = 'Pay in ' + left + 's';
+        btn.textContent = 'Simulate UPI handoff in ' + left + 's';
       }
     }, 1000);
   }
 
   function paid() {
     SP.$('#gate').innerHTML =
-      '<div class="note ok">Payment released by you, after the pause. ' +
-      'If it turns out to be fraud, the fastest route is 1930 and cybercrime.gov.in — ' +
-      'the first 24 hours are the ones that matter for a hold.</div>';
+      '<div class="note warn"><b>Demo only — no payment was made.</b> This page did not open a UPI app or initiate a transfer. It cannot determine payment success. Check your UPI/bank app for any real transaction status.</div>';
   }
 
   /* ---- controls ---- */

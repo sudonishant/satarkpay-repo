@@ -16,8 +16,8 @@ R1–R14 deck ke original pack hain (M1 demo me live hain). Ye table human-reada
 | R21 | intel pipeline (crawl → filter → dedupe → family → novelty → review) | M6 |
 | R22 | repeat-payment/staircase guard (24h me 3rd → cooling, 4th → hold) | M2 |
 | R23 | matrix ka notification copy + “officer/offer” → T3 escalation | M1 |
-| R24 | auto-report pack (NCRP text HI+EN, email, annexure) | M7 |
-| R25 | crop · redact · hash (chain of custody) | M7 |
+| R24 | local incident-note draft only; no automatic report or filing | M7 |
+| R25 | crop · best-effort redact · full file fingerprint; no chain-of-custody proof | M7 |
 
 ## Pack 2 · R26–R38 (borrowed-ideas + naye families + emergency)
 

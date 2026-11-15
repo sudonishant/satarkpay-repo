@@ -34,7 +34,7 @@ fun VerdictCard(
 ) {
     val (badgeText, badgeBg, badgeTextColor, badgeIcon) = when (verdict.bucket) {
         VerdictBucket.SCAM_LIKELY -> Quadruple(
-            "🔴 HIGH SCAM PROBABILITY",
+            "🔴 SCAM-LIKE PATTERN",
             SatarkDangerAlpha,
             SatarkDanger,
             Icons.Default.Block
@@ -126,8 +126,8 @@ fun VerdictCard(
                 }
             }
 
-            // Bharat-BERT Intelligence Bar
-            if (verdict.bertScamProbability > 0.05f) {
+            // Literal terms matched by local keyword rules; no trained model or probability is used.
+            if (verdict.heuristicMatchedTokens.isNotEmpty()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -138,16 +138,16 @@ fun VerdictCard(
                         color = SatarkAccentAlpha
                     ) {
                         Text(
-                            text = "🧠 Bharat-BERT: ${(verdict.bertScamProbability * 100).toInt()}% Risk",
+                            text = "Local heuristic matches",
                             color = SatarkAccent,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
-                    if (verdict.bertAttentionTokens.isNotEmpty()) {
+                    if (verdict.heuristicMatchedTokens.isNotEmpty()) {
                         Text(
-                            text = "Triggers: [${verdict.bertAttentionTokens.take(2).joinToString(", ")}]",
+                            text = "Matched terms: [${verdict.heuristicMatchedTokens.take(2).joinToString(", ")}]",
                             color = SatarkDim,
                             fontSize = 10.5.sp,
                             maxLines = 1
@@ -229,6 +229,13 @@ fun VerdictCard(
             }
 
             // Citation / Source line
+            Text(
+                text = "Rule-based screening only; not a calibrated probability or verification of sender, recipient, or payment.",
+                style = MaterialTheme.typography.bodySmall,
+                color = SatarkDim,
+                fontSize = 11.sp
+            )
+
             Text(
                 text = verdict.citation,
                 style = MaterialTheme.typography.bodySmall,

@@ -31,9 +31,9 @@
 
 ## 2:30–3:00 · M7 + R38 · Fraud ke baad (tab `07`)
 
-12. `📦 1930 / NCRP pack banao` → annexure + hashes (chain of custody).
-13. **`🚨 Fraud CONFIRM hai`** dabao → 3 steps: **email** (cyber cell 3 IDs + bank cc), **call** (1930 script), **payment stop** (dispute + CFCFRMS + mandate revoke) → clock chalta hua dikhao.
-14. Close: *“Golden hour me hum sirf advice nahi dete — complaint, call aur freeze request ek screen par ready kar dete hain. Yehi hamara asli differentiator hai.”*
+12. Android build me evidence export unavailable hai: screen ko review karke dikhayein; koi file, hash, ya report submit nahi hota. Web demo me editable local incident-note draft hai; redaction best-effort hai.
+13. **`🚨 Fraud CONFIRM hai`** dabao → local response checklist khulta hai. App khud email nahi bhejti, helpline par call nahi karti, aur payment freeze nahi karti.
+14. Close: *“SatarkPay local screening aur next-step guidance deta hai. User ko details verify karke bank ya official service se independently contact karna hota hai.”*
 
 ---
 
@@ -43,7 +43,7 @@
 |---|---|
 | “Ye Android permissions ke bina kaam karega?” | Manual mode: paste-and-check + dropdown dwell + user-driven evidence. Banner me likha hota hai kya off hai. |
 | “97% accuracy claim?” | Hum 95/90/93 bolte hain aur saath me likhte hain: self-authored set = ceiling, sach ka pata field se chalega. Miss/FP table me dikhte hain. |
-| “LLM hallucination?” | Verdict deterministic engine se; LLM sirf explanation. Prompt-injection ke liye user text untrusted hai, tool-calling nahi. |
+| “LLM hallucination?” | Local screen deterministic heuristics se hai; Gemini cloud sharing optional aur default-off hai. Redaction best-effort hai. Koi result identity, payment, ya complaint verify nahi karta. |
 | “Paisa wapas milega?” | Guarantee nahi de sakte. Hum pehla 60 minute optimise karte hain — 1930 + bank freeze + NCRP, kyunki freeze-trace ka mauka wahi hota hai. |
 | “Code originality aur licenses?” | 100% original code implementation (MIT License); third-party attributions documented in `NOTICE.md`. |
 | “Scale kaise?” | On-device pehle → PSP/telecom/exchange hooks (UPI Help, Sanchar Saathi, SCORES) → registry OTA se naye patterns bina app update. |

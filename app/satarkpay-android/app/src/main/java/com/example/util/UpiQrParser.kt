@@ -1,6 +1,10 @@
 package com.example.util
 
-import android.net.Uri
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.net.URI
+import java.net.URLDecoder
+import java.nio.charset.StandardCharsets
 
 data class ParsedUpiData(
     val upiId: String,
@@ -8,63 +12,90 @@ data class ParsedUpiData(
     val amount: Long?,
     val transactionNote: String,
     val rawContent: String,
-    val isStandardUpiUri: Boolean
+    val isStandardUpiUri: Boolean,
+    val isValidUpi: Boolean,
+    val errorMessage: String? = null
 )
 
 object UpiQrParser {
+    private val vpaRegex = Regex("""^[A-Za-z0-9][A-Za-z0-9._-]{0,255}@[A-Za-z][A-Za-z0-9]{1,63}$""")
+    private val amountRegex = Regex("""^[0-9]+(?:\.[0-9]{1,2})?$""")
 
-    /**
-     * Parses standard NPCI UPI URI specifications:
-     * e.g., upi://pay?pa=merchant@upi&pn=Merchant%20Name&am=500.00&cu=INR&tn=Dinner
-     * Also handles plain UPI IDs or raw payment strings.
-     */
+    fun isValidVpa(value: String): Boolean = vpaRegex.matches(value.trim())
+
+    /** Accept only a valid VPA or UPI payment URI; arbitrary QR text is never treated as a payee. */
     fun parse(raw: String): ParsedUpiData {
         val trimmed = raw.trim()
-        if (trimmed.startsWith("upi://pay", ignoreCase = true)) {
+        if (trimmed.isEmpty()) return invalid(trimmed, "QR code is empty.")
+
+        if (isValidVpa(trimmed)) {
+            return ParsedUpiData(trimmed.lowercase(), "", null, "", trimmed, false, true)
+        }
+
+        val uri = try {
+            URI(trimmed)
+        } catch (_: Exception) {
+            return invalid(trimmed, "QR content is not a valid UPI payment address.")
+        }
+        if (!uri.scheme.equals("upi", ignoreCase = true) || !uri.host.equals("pay", ignoreCase = true)) {
+            return invalid(trimmed, "Only UPI payment QR codes are accepted; no details were imported.")
+        }
+
+        val params = linkedMapOf<String, String>()
+        try {
+            (uri.rawQuery ?: "").split('&').filter { it.isNotEmpty() }.forEach { part ->
+                val key = part.substringBefore('=').decodeQueryComponent().lowercase()
+                val value = part.substringAfter('=', "").decodeQueryComponent()
+                if (key in setOf("pa", "am", "cu") && params.containsKey(key)) {
+                    return invalid(trimmed, "UPI QR contains duplicate payment fields; no details were imported.", standard = true)
+                }
+                params[key] = value
+            }
+        } catch (_: Exception) {
+            return invalid(trimmed, "UPI QR parameters could not be decoded.", standard = true)
+        }
+
+        val pa = params["pa"]?.trim().orEmpty()
+        if (!isValidVpa(pa)) {
+            return invalid(trimmed, "UPI QR does not contain a valid recipient VPA.", standard = true)
+        }
+        val currency = params["cu"]?.trim().orEmpty()
+        if (currency.isNotEmpty() && !currency.equals("INR", ignoreCase = true)) {
+            return invalid(trimmed, "This screen supports INR only; no QR details were imported.", standard = true)
+        }
+
+        val amount = params["am"]?.let { rawAmount ->
+            if (!amountRegex.matches(rawAmount)) {
+                return invalid(trimmed, "UPI QR amount is invalid; no details were imported.", standard = true)
+            }
+            val parsed = try {
+                BigDecimal(rawAmount)
+            } catch (_: NumberFormatException) {
+                return invalid(trimmed, "UPI QR amount is invalid; no details were imported.", standard = true)
+            }
+            if (parsed <= BigDecimal.ZERO) {
+                return invalid(trimmed, "UPI QR amount must be positive; no details were imported.", standard = true)
+            }
             try {
-                val uri = Uri.parse(trimmed)
-                val pa = uri.getQueryParameter("pa") ?: ""
-                val pn = uri.getQueryParameter("pn") ?: ""
-                val amStr = uri.getQueryParameter("am")
-                val tn = uri.getQueryParameter("tn") ?: ""
-
-                val amount = amStr?.toDoubleOrNull()?.toLong()
-
-                return ParsedUpiData(
-                    upiId = pa.lowercase().trim(),
-                    payeeName = pn.trim(),
-                    amount = amount,
-                    transactionNote = tn.trim(),
-                    rawContent = trimmed,
-                    isStandardUpiUri = true
-                )
-            } catch (_: Exception) {
-                // fallback to heuristic extraction
+                parsed.setScale(0, RoundingMode.UNNECESSARY).longValueExact()
+            } catch (_: ArithmeticException) {
+                return invalid(trimmed, "This screen supports whole-rupee amounts only; enter the amount manually.", standard = true)
             }
         }
 
-        // Check if raw text is a plain UPI ID (contains @ with valid characters)
-        val vpaRegex = Regex("""[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}""")
-        val match = vpaRegex.find(trimmed)
-        if (match != null) {
-            return ParsedUpiData(
-                upiId = match.value.lowercase().trim(),
-                payeeName = "",
-                amount = null,
-                transactionNote = "",
-                rawContent = trimmed,
-                isStandardUpiUri = false
-            )
-        }
-
-        // Return raw content with empty upiId if not parsable
         return ParsedUpiData(
-            upiId = trimmed,
-            payeeName = "",
-            amount = null,
-            transactionNote = "",
+            upiId = pa.lowercase(),
+            payeeName = params["pn"].orEmpty().trim(),
+            amount = amount,
+            transactionNote = params["tn"].orEmpty().trim(),
             rawContent = trimmed,
-            isStandardUpiUri = false
+            isStandardUpiUri = true,
+            isValidUpi = true
         )
     }
+
+    private fun String.decodeQueryComponent(): String = URLDecoder.decode(this, StandardCharsets.UTF_8.name())
+
+    private fun invalid(raw: String, message: String, standard: Boolean = false) =
+        ParsedUpiData("", "", null, "", raw, standard, false, message)
 }

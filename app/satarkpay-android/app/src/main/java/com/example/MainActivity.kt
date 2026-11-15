@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
             val isChatLoading by viewModel.isChatLoading.collectAsStateWithLifecycle()
             val isAudioRecording by viewModel.isAudioRecording.collectAsStateWithLifecycle()
             val enableThinking by viewModel.enableHighThinking.collectAsStateWithLifecycle()
+            val enableGeminiCloud by viewModel.enableGeminiCloud.collectAsStateWithLifecycle()
             val enableSearchGrounding by viewModel.enableSearchGrounding.collectAsStateWithLifecycle()
             val enableMapsGrounding by viewModel.enableMapsGrounding.collectAsStateWithLifecycle()
             val selectedModel by viewModel.selectedModel.collectAsStateWithLifecycle()
@@ -82,6 +83,8 @@ class MainActivity : ComponentActivity() {
             val safePayIsFirstTime by viewModel.safePayIsFirstTime.collectAsStateWithLifecycle()
             val safePayTxnCount by viewModel.safePayTxnCount.collectAsStateWithLifecycle()
             val safePayTrusted by viewModel.safePayTrusted.collectAsStateWithLifecycle()
+            val safePayQrWarning by viewModel.safePayQrWarning.collectAsStateWithLifecycle()
+            val safePayHandoffStatus by viewModel.safePayHandoffStatus.collectAsStateWithLifecycle()
             val allPayees by viewModel.allPayees.collectAsStateWithLifecycle()
 
             // App Security & Permission State
@@ -214,7 +217,7 @@ class MainActivity : ComponentActivity() {
                                 isFirstTimePayee = safePayIsFirstTime,
                                 txnCount = safePayTxnCount,
                                 isTrusted = safePayTrusted,
-                                onMarkTrusted = { viewModel.markCurrentPayeeTrusted() },
+                                onMarkTrusted = { viewModel.markCurrentPayeeKnownLocally() },
                                 highRiskAppsCount = permissionSummary.highRiskAppsCount,
                                 onExecutePayment = { ctx -> viewModel.executeSafePayment(ctx) },
                                 onTriggerEmergency = {
@@ -229,7 +232,9 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onSpeakText = { viewModel.speakText(it) },
                                 onScanQr = { viewModel.navigateTo(SatarkScreen.QR_SCANNER) },
-                                onBack = { viewModel.navigateBack() }
+                                onBack = { viewModel.navigateBack() },
+                                qrWarning = safePayQrWarning,
+                                handoffStatus = safePayHandoffStatus
                             )
 
                             SatarkScreen.QR_SCANNER -> LiveQrScannerScreen(
@@ -260,7 +265,7 @@ class MainActivity : ComponentActivity() {
                                 onStartCooling = { viewModel.startCoolingTimer() },
                                 onCancelPayment = { viewModel.cancelPayment() },
                                 onProceedPayment = {
-                                    viewModel.speakText("पेमेंट सत्यापित हो गया है।")
+                                    viewModel.speakText("यह केवल जांच पूरी करता है। SatarkPay भुगतान शुरू या सत्यापित नहीं करता; अपनी UPI ऐप में स्थिति देखें।")
                                     viewModel.navigateTo(SatarkScreen.HOME)
                                 },
                                 onSpeakPrompt = { viewModel.speakText(it) },
@@ -293,6 +298,8 @@ class MainActivity : ComponentActivity() {
                                 isRecordingAudio = isAudioRecording,
                                 enableThinking = enableThinking,
                                 onToggleThinking = { viewModel.enableHighThinking.value = it },
+                                enableCloudAnalysis = enableGeminiCloud,
+                                onToggleCloudAnalysis = { viewModel.enableGeminiCloud.value = it },
                                 enableSearchGrounding = enableSearchGrounding,
                                 onToggleSearchGrounding = { viewModel.enableSearchGrounding.value = it },
                                 enableMapsGrounding = enableMapsGrounding,

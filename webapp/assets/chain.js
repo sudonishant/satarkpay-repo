@@ -177,7 +177,7 @@ window.SP = window.SP || {};
       return {
         raw: r, vpa: r.vpa, fp: SP.hashVPA(r.vpa), amt: r.amt, when: r.when,
         known: r.known, whose: r.n, psp: p ? p.psp : '?', pspKnown: p ? p.knownPSP : false,
-        flags: flags, level: level
+        flags: flags, level: level, provenance: r.provenance || 'UNKNOWN'
       };
     });
   };
@@ -225,8 +225,8 @@ window.SP = window.SP || {};
     var r = opts.assessment;
     var L = [];
 
-    L.push('SATARKPAY INCIDENT RECORD');
-    L.push('Generated on the device, offline. No data left this phone.');
+    L.push('SATARKPAY INCIDENT-NOTE DRAFT — USER REVIEW REQUIRED');
+    L.push('Generated in this browser; not submitted to a portal or bank.');
     L.push('');
 
     if (opts.whenText) L.push('Time noted (device): ' + opts.whenText);
@@ -235,8 +235,8 @@ window.SP = window.SP || {};
     L.push('');
 
     if (r) {
-      L.push('RISK ASSESSMENT');
-      L.push('  Tier: ' + r.tier.name + '  |  score ' + r.score + ' (thresholds: 3 / 6 / 10)');
+      L.push('LOCAL HEURISTIC SCREEN (NOT VERIFICATION)');
+      L.push('  Tier: ' + r.tier.name + '  |  rule points ' + r.score + ' (thresholds: 3 / 6 / 10; not a probability)');
       L.push('  Signals that fired:');
       if (!r.hits.length) L.push('    - none');
       r.hits.forEach(function (h) { L.push('    - [' + (h.w > 0 ? '+' + h.w : h.w) + '] ' + h.lab); });
@@ -247,8 +247,7 @@ window.SP = window.SP || {};
       var m = SP.scoreMessage(opts.message);
       L.push('MESSAGE AS RECEIVED (redacted)');
       L.push('  ' + SP.redact(opts.message).replace(/\n/g, '\n  '));
-      L.push('  Classification: ' + m.tier.name + ' (' + m.score + ' points, ' +
-             m.signals.filter(function (s) { return s.kind === 'risk'; }).length + ' patterns)');
+      L.push('  Local rule screen: ' + m.tier.name + ' (' + m.score + ' heuristic points; not calibrated or proof of safety)');
       L.push('');
     }
 
@@ -270,10 +269,9 @@ window.SP = window.SP || {};
     L.push('  - Your bank s fraud number, printed on the card or the bank website');
     L.push('');
     L.push('WHAT THIS RECORD IS NOT');
-    L.push('  It is a structured note of what you saw, in your own words, with');
-    L.push('  identifiers masked. It is not a police complaint and it is not legal');
-    L.push('  evidence on its own. Attach your bank statement and the original');
-    L.push('  message from your own phone when you file.');
+    L.push('  It is a structured note of what you entered, with best-effort masking.');
+    L.push('  It is not a police complaint, legal evidence, or a verified/complete');
+    L.push('  record. Review all details and follow the official service instructions.');
 
     return L.join('\n');
   };

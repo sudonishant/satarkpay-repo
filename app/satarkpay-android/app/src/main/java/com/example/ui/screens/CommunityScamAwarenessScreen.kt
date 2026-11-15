@@ -33,11 +33,7 @@ data class CommunityPost(
     val caseTag: String,
     val threatLevel: String,
     val content: String,
-    val evidenceCropName: String,
-    val sha256Short: String,
-    val keyTakeaway: String,
-    val upvotes: Int,
-    val commentsCount: Int
+    val keyTakeaway: String
 )
 
 data class TeamChatMessage(
@@ -46,9 +42,7 @@ data class TeamChatMessage(
     val senderRole: String,
     val avatarColor: Color,
     val messageText: String,
-    val timestamp: String,
-    val isEvidenceCitation: Boolean = false,
-    val citationText: String? = null
+    val timestamp: String
 )
 
 @Composable
@@ -61,144 +55,116 @@ fun CommunityScamAwarenessScreen(
     var selectedTab by remember { mutableStateOf(0) } // 0: Scam Awareness Feed, 1: Expert Discussion Chat
     var userChatInput by remember { mutableStateOf("") }
 
-    // Seeded community posts grounded in downloaded case analysis bundle
+    // Synthetic education examples only; no real cases, authors, evidence, or reports are provided.
     val posts = remember {
         listOf(
             CommunityPost(
                 id = "c18",
-                authorName = "Prince Kumar Singh",
-                authorRole = "Lead Cyber Threat Analyst",
-                authorHandle = "@prince_intel",
+                authorName = "Example contributor",
+                authorRole = "Synthetic sample",
+                authorHandle = "@demo",
                 avatarColor = Color(0xFF1E88E5),
-                caseTag = "CASE 18 · DIGITAL ARREST SYNDICATE",
-                threatLevel = "CRITICAL (99.4%)",
-                content = "🚨 URGENT ADVISORY: Hamare evidence dossier ke Case 18 mein victim ko fake CBI notice bheja gaya tha, jisme 48-hour arrest threat diya gaya. Scammers WhatsApp video call par fake police uniform pahan kar 'Clearance Deposit' maangte hain. Remember: CBI, Police ya TRAI kabhi video call par arrest nahi karte aur na hi kisi account mein paise transfer karne ko bolte hain!",
-                evidenceCropName = "18_fake_cbi_threat.png",
-                sha256Short = "da5737...367",
-                keyTakeaway = "Video call turant kaatein, 1930 par complaint likhwayein aur family ko bataein.",
-                upvotes = 342,
-                commentsCount = 28
+                caseTag = "DEMO · DIGITAL ARREST SYNDICATE",
+                threatLevel = "DEMO · LOCAL PATTERN EXAMPLE",
+                content = "Illustrative scenario: a message claims to be from law enforcement, threatens arrest, and asks for money. Verify the sender independently and do not transfer money under pressure.",
+                keyTakeaway = "Pause under pressure and contact the organization through details obtained independently."
             ),
             CommunityPost(
                 id = "c13",
-                authorName = "Nishant",
-                authorRole = "Security Systems Engineer",
-                authorHandle = "@nishant_sec",
+                authorName = "Example contributor",
+                authorRole = "Synthetic sample",
+                authorHandle = "@demo",
                 avatarColor = Color(0xFF00897B),
-                caseTag = "CASE 13 · DYNAMIC QR CODE SWITCH",
-                threatLevel = "HIGH (96.2%)",
-                content = "⚠️ COUNTER QR MISDIRECTION: Case 13 mein ₹3,000 ka QR payment verify karne par payee mismatch nikla. Shopkeeper ne payment lene se inkar kar diya kyunki QR code ek personal mule account mein redirect ho gaya tha. SatarkPay pre-PIN heuristic rule R14: Hamesha verify karein ki QR verified merchant ka hai ya individual savings account ka!",
-                evidenceCropName = "13_qr_wrong_recipient.png",
-                sha256Short = "92ca1e...809",
-                keyTakeaway = "Payment confirm karne se pehle recipient ka naam aur green badge match karein.",
-                upvotes = 289,
-                commentsCount = 19
+                caseTag = "DEMO · DYNAMIC QR CODE SWITCH",
+                threatLevel = "DEMO · LOCAL PATTERN EXAMPLE",
+                content = "Illustrative scenario: a payment QR contains a recipient VPA. Reading its fields does not verify the merchant or payee; compare the recipient name and amount in your UPI app before approving.",
+                keyTakeaway = "QR decoding is not verification; check the recipient name and amount in your UPI app."
             ),
             CommunityPost(
                 id = "c02",
-                authorName = "Kartik",
-                authorRole = "User Safety Advocate",
-                authorHandle = "@kartik_safe",
+                authorName = "Example contributor",
+                authorRole = "Synthetic sample",
+                authorHandle = "@demo",
                 avatarColor = Color(0xFFFB8C00),
-                caseTag = "CASE 02 · PARCEL ACTIVATION & REFUND TRAP",
-                threatLevel = "CRITICAL (98.8%)",
-                content = "🛑 GOLDEN RULE: Case 02 evidence analysis se saaf hai ki scammers ne victim se bola 'Pehle ₹499 parcel activation charge do, tab ₹5,000 refund release hoga'. Bharat ke har nagrik ko ye pata hona chahiye: Refund LENE ke liye kabhi paise nahi bhejne padte aur na hi UPI PIN daalna padta hai!",
-                evidenceCropName = "02_refund_activation.png",
-                sha256Short = "970383...5b3",
-                keyTakeaway = "Paisa paane ke liye PIN maangne wala 100% scammer hai.",
-                upvotes = 412,
-                commentsCount = 35
+                caseTag = "DEMO · PARCEL ACTIVATION & REFUND TRAP",
+                threatLevel = "DEMO · LOCAL PATTERN EXAMPLE",
+                content = "Illustrative scenario: a message asks for an activation fee before releasing a refund. Treat unexpected payment demands cautiously and verify through independently obtained official channels.",
+                keyTakeaway = "Never share a UPI PIN to receive money; independently verify unexpected payment requests."
             ),
             CommunityPost(
                 id = "c22",
-                authorName = "Nishant",
-                authorRole = "Security Systems Engineer",
-                authorHandle = "@nishant_sec",
+                authorName = "Example contributor",
+                authorRole = "Synthetic sample",
+                authorHandle = "@demo",
                 avatarColor = Color(0xFF00897B),
-                caseTag = "CASE 22 & 08 · MALICIOUS LOAN APKS & EXTORTION",
-                threatLevel = "CRITICAL (97.5%)",
-                content = "📱 APK PERMISSION HIJACK: WhatsApp link se aayi QuickFunds aur CashLoan jaisi apps phone ke contacts aur gallery chura leti hain. Phir fake morphed pictures se victim ke rishtedaron ko phone karke blackmail karti hain. Phone me aisi unverified apps install na hone dein!",
-                evidenceCropName = "22_whatsapp_loan_threat.png",
-                sha256Short = "56fd65...2b1",
-                keyTakeaway = "SatarkPay App Security Scanner se phone ki risky apps turant check aur uninstall karein.",
-                upvotes = 380,
-                commentsCount = 42
+                caseTag = "DEMO · MALICIOUS LOAN APKS & EXTORTION",
+                threatLevel = "DEMO · LOCAL PATTERN EXAMPLE",
+                content = "Illustrative scenario: a sideloaded app requests broad permissions. Review access carefully; a permission request alone does not prove an app is malicious.",
+                keyTakeaway = "Grant only permissions you understand and verify the app before installing it."
             ),
             CommunityPost(
                 id = "c10",
-                authorName = "Prince Kumar Singh",
-                authorRole = "Lead Cyber Threat Analyst",
-                authorHandle = "@prince_intel",
+                authorName = "Example contributor",
+                authorRole = "Synthetic sample",
+                authorHandle = "@demo",
                 avatarColor = Color(0xFF1E88E5),
-                caseTag = "CASE 10 · YOUTUBE LIKE & TELEGRAM TASK TRAP",
-                threatLevel = "CRITICAL (98.1%)",
-                content = "💸 TASK SCAM FUNNEL: Case 10 mein shuruat mein ₹150 ka chhota payment bhejkar trust banaya gaya. Uske baad VIP task ke naam par ₹50,000 prepaid deposit trap kiya gaya. Kisi bhi 'Daily ₹3,000 Earn' task group mein ek rupya bhi deposit na karein!",
-                evidenceCropName = "10_review_task_offer.png",
-                sha256Short = "168459...703",
-                keyTakeaway = "Easy task ke liye koi genuine company lakho rupaye nahi deti. Turant exit karein.",
-                upvotes = 315,
-                commentsCount = 22
+                caseTag = "DEMO · YOUTUBE LIKE & TELEGRAM TASK TRAP",
+                threatLevel = "DEMO · LOCAL PATTERN EXAMPLE",
+                content = "Illustrative scenario: a task group promises high returns after deposits. Guaranteed returns and pressure to pay are warning signs, not proof of a specific case.",
+                keyTakeaway = "Be cautious of advance deposits and guaranteed returns; verify any company independently."
             )
         )
     }
 
-    // Interactive discussion stream with Prince, Nishant, and Kartik
+    // Local sample discussion; no staffed analyst, case database, or remote chat is connected.
     val chatMessages = remember {
         mutableStateListOf(
             TeamChatMessage(
                 id = "m1",
-                senderName = "Prince Kumar Singh",
-                senderRole = "Threat Intel Lead",
+                senderName = "Demo participant",
+                senderRole = "Sample discussion",
                 avatarColor = Color(0xFF1E88E5),
-                messageText = "Namaste team! Hamare paas naye evidence bundle se Case 18 (Digital Arrest) aur Case 13 (QR misdirection) ke confirmed indicators aaye hain. MHA aur 1930 portal par aisi complaints pichhle hafte 40% badhi hain.",
-                timestamp = "10:15 AM",
-                isEvidenceCitation = true,
-                citationText = "Ref: Case 18 · MHA CFCFRMS Intelligence"
+                messageText = "Sample discussion: a message may threaten arrest or demand payment. This example includes no verified case data or statistics.",
+                timestamp = "10:15 AM"
             ),
             TeamChatMessage(
                 id = "m2",
-                senderName = "Nishant",
-                senderRole = "Security Engineer",
+                senderName = "Demo participant",
+                senderRole = "Sample discussion",
                 avatarColor = Color(0xFF00897B),
-                messageText = "Maine Case 13 ke transaction headers analyze kiye hain. Scammers physical counters par dynamic sticker QR chipka rahe hain jisme merchant MCC code ke bajaye individual mule VPA coded hota hai. SatarkPay ka pre-PIN scanner ab is mismatch ko point-of-scan par hi red flag kar deta hai.",
-                timestamp = "10:18 AM",
-                isEvidenceCitation = true,
-                citationText = "Ref: Case 13 · Rule R14 MCC Mismatch"
+                messageText = "QR content can show a VPA and amount, but reading those fields does not verify the merchant or recipient. Check them in your UPI app.",
+                timestamp = "10:18 AM"
             ),
             TeamChatMessage(
                 id = "m3",
-                senderName = "Kartik",
-                senderRole = "Safety Advocate",
+                senderName = "Demo participant",
+                senderRole = "Sample discussion",
                 avatarColor = Color(0xFFFB8C00),
-                messageText = "Log panic mein aakar decisions lete hain, khaaskar jab video call par 'Digital Arrest' ya 'Electricity Disconnection' ki dhamki milti hai. Main community ko bata raha hoon: koi bhi official notice WhatsApp par nahi aata. Call turant kaatein aur cooling period lein.",
+                messageText = "If someone pressures you to pay, pause and use contact details you obtained independently to check the claim.",
                 timestamp = "10:22 AM"
             ),
             TeamChatMessage(
                 id = "m4",
-                senderName = "Prince Kumar Singh",
-                senderRole = "Threat Intel Lead",
+                senderName = "Demo participant",
+                senderRole = "Sample discussion",
                 avatarColor = Color(0xFF1E88E5),
-                messageText = "Bilkul sahi Kartik. Aur agar kisi ne anjaane mein paise bhej diye hon, toh 60-minute Golden Hour rule sabse critical hai: 1930 helpline par call karke transaction acknowledgement number lein taaki mule bank account mein funds freeze ho sakein.",
-                timestamp = "10:25 AM",
-                isEvidenceCitation = true,
-                citationText = "Ref: 1930 Golden Hour Protocol"
+                messageText = "If a payment may be fraudulent, contact your bank and the official reporting service promptly. A report cannot guarantee a freeze or recovery.",
+                timestamp = "10:25 AM"
             ),
             TeamChatMessage(
                 id = "m5",
-                senderName = "Nishant",
-                senderRole = "Security Engineer",
+                senderName = "Demo participant",
+                senderRole = "Sample discussion",
                 avatarColor = Color(0xFF00897B),
-                messageText = "Aur Case 22 ke malicious loan APKs ke liye humne App Security Scanner integrate kiya hai jo Accessibility aur READ_CONTACTS permissions wali third-party APKs ko turant highlight karta hai. Sideloading ko disable rakhna sabse badi suraksha hai.",
-                timestamp = "10:30 AM",
-                isEvidenceCitation = true,
-                citationText = "Ref: Case 22 · RAT Permission Guard"
+                messageText = "A permissions screen can show requested access; that alone does not prove an app is malicious. Review permissions and install only apps you trust.",
+                timestamp = "10:30 AM"
             ),
             TeamChatMessage(
                 id = "m6",
-                senderName = "Kartik",
-                senderRole = "Safety Advocate",
+                senderName = "Demo participant",
+                senderRole = "Sample discussion",
                 avatarColor = Color(0xFFFB8C00),
-                messageText = "Agar community ka koi bhi sadasya kisi sandeh-janak link ya message ko dekh raha hai, toh Air-Gap Link Sandbox mein bina phone ko risk mein daale link inspect kar sakta hai ya yahan poochh sakta hai!",
+                messageText = "Avoid opening suspicious links. A link checker, if used, cannot prove a link is safe or replace independent verification.",
                 timestamp = "10:33 AM"
             )
         )
@@ -232,7 +198,7 @@ fun CommunityScamAwarenessScreen(
                         color = SatarkAccentAlpha
                     ) {
                         Text(
-                            text = "LIVE INTEL",
+                            text = "DEMO DATA",
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             color = SatarkAccent,
@@ -241,7 +207,7 @@ fun CommunityScamAwarenessScreen(
                     }
                 }
                 Text(
-                    text = "Real Case Evidence & Team Discussion",
+                    text = "Synthetic examples only · not live reports or verified cases",
                     style = MaterialTheme.typography.bodySmall,
                     color = SatarkDim,
                     fontSize = 11.sp
@@ -250,7 +216,7 @@ fun CommunityScamAwarenessScreen(
 
             IconButton(
                 onClick = {
-                    onSpeakText("सतर्कपे कम्युनिटी में आपका स्वागत है। प्रिंस, निशांत और कार्तिक द्वारा सत्यापित किए गए नवीनतम स्कैम मामलों को यहां देखें।")
+                    onSpeakText("यह स्क्रीन सिंथेटिक उदाहरण दिखाती है। ये वास्तविक या सत्यापित रिपोर्ट नहीं हैं।")
                 }
             ) {
                 Icon(Icons.Default.VolumeUp, contentDescription = "Voice summary", tint = SatarkAccent)
@@ -266,13 +232,13 @@ fun CommunityScamAwarenessScreen(
             Tab(
                 selected = selectedTab == 0,
                 onClick = { selectedTab = 0 },
-                text = { Text("Scam Alerts (${posts.size})", fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp) },
+                text = { Text("Demo patterns (${posts.size})", fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp) },
                 icon = { Icon(Icons.Default.Feed, contentDescription = null, modifier = Modifier.size(16.dp)) }
             )
             Tab(
                 selected = selectedTab == 1,
                 onClick = { selectedTab = 1 },
-                text = { Text("Expert Chat (${chatMessages.size})", fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp) },
+                text = { Text("Sample discussion (${chatMessages.size})", fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp) },
                 icon = { Icon(Icons.Default.Forum, contentDescription = null, modifier = Modifier.size(16.dp)) }
             )
         }
@@ -320,7 +286,7 @@ fun CommunityScamAwarenessScreen(
                                     Column {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Text(text = post.authorName, fontWeight = FontWeight.Bold, color = SatarkInk, fontSize = 13.sp)
-                                            Icon(Icons.Default.CheckCircle, contentDescription = "Verified Analyst", tint = SatarkAccent, modifier = Modifier.size(13.dp))
+                                            Text("DEMO", color = SatarkAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                         }
                                         Text(text = "${post.authorHandle} · ${post.authorRole}", color = SatarkDim, fontSize = 10.5.sp)
                                     }
@@ -370,11 +336,7 @@ fun CommunityScamAwarenessScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Icon(Icons.Default.AttachFile, contentDescription = null, tint = SatarkAccent, modifier = Modifier.size(14.dp))
-                                        Text("Evidence Proof: ${post.evidenceCropName}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SatarkInk)
-                                    }
-                                    Text("SHA-256: ${post.sha256Short} · Extracted from case_analysis_bundle.zip", fontSize = 10.sp, color = SatarkDim)
+                                    Text("Synthetic scenario only · no authenticated case file or source hash is attached.", fontSize = 10.sp, color = SatarkDim)
                                     Text("🛡️ Satark Advice: ${post.keyTakeaway}", fontSize = 11.sp, color = SatarkOk, fontWeight = FontWeight.SemiBold)
                                 }
                             }
@@ -385,16 +347,7 @@ fun CommunityScamAwarenessScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Icon(Icons.Default.ThumbUp, contentDescription = "Upvotes", tint = SatarkDim, modifier = Modifier.size(15.dp))
-                                        Text("${post.upvotes}", fontSize = 11.sp, color = SatarkDim)
-                                    }
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Icon(Icons.Default.ChatBubbleOutline, contentDescription = "Comments", tint = SatarkDim, modifier = Modifier.size(15.dp))
-                                        Text("${post.commentsCount}", fontSize = 11.sp, color = SatarkDim)
-                                    }
-                                }
+                                Text("Static example · no real votes/comments", fontSize = 10.sp, color = SatarkDim)
 
                                 TextButton(
                                     onClick = { onSpeakText(post.content) },
@@ -431,13 +384,13 @@ fun CommunityScamAwarenessScreen(
                         Icon(Icons.Default.Groups, contentDescription = null, tint = SatarkAccent, modifier = Modifier.size(24.dp))
                         Column {
                             Text(
-                                text = "Prince Kumar Singh, Nishant, and Kartik (Satark Core)",
+                                text = "Synthetic sample discussion",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = SatarkInk
                             )
                             Text(
-                                text = "Live case breakdown & victim guidance room",
+                                text = "No human analyst, case database, or external chat is connected",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = SatarkDim,
                                 fontSize = 10.5.sp
@@ -497,20 +450,6 @@ fun CommunityScamAwarenessScreen(
                                     lineHeight = 18.sp
                                 )
 
-                                if (msg.isEvidenceCitation && msg.citationText != null) {
-                                    Surface(
-                                        shape = RoundedCornerShape(4.dp),
-                                        color = SatarkAccentAlpha
-                                    ) {
-                                        Text(
-                                            text = "📌 ${msg.citationText}",
-                                            fontSize = 9.5.sp,
-                                            color = SatarkAccent,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
                             }
                         }
                     }
@@ -525,7 +464,7 @@ fun CommunityScamAwarenessScreen(
                     OutlinedTextField(
                         value = userChatInput,
                         onValueChange = { userChatInput = it },
-                        placeholder = { Text("Ask Prince, Nishant, or Kartik...", fontSize = 12.sp) },
+                        placeholder = { Text("Type here · local demo only (not sent)", fontSize = 12.sp) },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(20.dp),
                         singleLine = true
@@ -537,8 +476,8 @@ fun CommunityScamAwarenessScreen(
                                 chatMessages.add(
                                     TeamChatMessage(
                                         id = "u_${System.currentTimeMillis()}",
-                                        senderName = "Aap (Community Member)",
-                                        senderRole = "Verified User",
+                                        senderName = "You",
+                                        senderRole = "Local demo input",
                                         avatarColor = SatarkOk,
                                         messageText = userChatInput.trim(),
                                         timestamp = "Just now"
@@ -547,35 +486,33 @@ fun CommunityScamAwarenessScreen(
                                 val query = userChatInput.trim()
                                 userChatInput = ""
 
-                                // Simulated response from Prince / Nishant / Kartik
+                                // Local canned response; no person, server, or threat database is contacted.
                                 val responseMessage = when {
                                     query.contains("cbi", ignoreCase = true) || query.contains("arrest", ignoreCase = true) ->
                                         TeamChatMessage(
                                             id = "r_${System.currentTimeMillis()}",
-                                            senderName = "Prince Kumar Singh",
-                                            senderRole = "Threat Intel Lead",
+                                            senderName = "Local sample reply",
+                                            senderRole = "Canned guidance",
                                             avatarColor = Color(0xFF1E88E5),
-                                            messageText = "Aapke sawal par Prince: Ye 100% fake Digital Arrest scam hai. Police kabhi WhatsApp call par chargesheets nahi bhejti. 1930 helpline par instant report karein.",
-                                            timestamp = "Just now",
-                                            isEvidenceCitation = true,
-                                            citationText = "MHA Directive R38"
+                                            messageText = "This keyword-triggered example is not an investigation or verification. Pause and check official contact details independently.",
+                                            timestamp = "Just now"
                                         )
                                     query.contains("qr", ignoreCase = true) || query.contains("pin", ignoreCase = true) ->
                                         TeamChatMessage(
                                             id = "r_${System.currentTimeMillis()}",
-                                            senderName = "Kartik",
-                                            senderRole = "Safety Advocate",
+                                            senderName = "Local sample reply",
+                                            senderRole = "Canned guidance",
                                             avatarColor = Color(0xFFFB8C00),
-                                            messageText = "Aapke sawal par Kartik: Kisi bhi cashback ya refund ke liye UPI PIN enter mat karein. PIN sirf paise bhejne ke liye hota hai!",
+                                            messageText = "Never share a UPI PIN to receive money. QR decoding does not verify a recipient; check details in your UPI app.",
                                             timestamp = "Just now"
                                         )
                                     else ->
                                         TeamChatMessage(
                                             id = "r_${System.currentTimeMillis()}",
-                                            senderName = "Nishant",
-                                            senderRole = "Security Engineer",
+                                            senderName = "Local sample reply",
+                                            senderRole = "Canned guidance",
                                             avatarColor = Color(0xFF00897B),
-                                            messageText = "Aapke sawal par Nishant: Hamari team ne aapka message Satark threat database se verify kar liya hai. Hamesha link ko Air-Gap Sandbox me check karein.",
+                                            messageText = "No database or analyst checked your message. Use independent sources; a link checker cannot prove a link is safe.",
                                             timestamp = "Just now"
                                         )
                                 }
@@ -586,7 +523,7 @@ fun CommunityScamAwarenessScreen(
                             .size(44.dp)
                             .background(SatarkAccent, CircleShape)
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = Color.White)
+                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Add to local sample chat", tint = Color.White)
                     }
                 }
             }

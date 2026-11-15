@@ -1,7 +1,6 @@
 package com.example.engine
 
 data class RedactionResult(
-    val originalText: String,
     val redactedText: String,
     val itemsRedactedCount: Int,
     val redactedEntities: List<String>
@@ -16,7 +15,6 @@ enum class VerdictBucket {
 
 data class VerdictResult(
     val bucket: VerdictBucket,
-    val confidence: Float,
     val familyCode: String?,
     val matchedRuleTitle: String,
     val reasons: List<String>,
@@ -24,9 +22,8 @@ data class VerdictResult(
     val karo: List<String>,
     val citation: String,
     val hindiVoiceSummary: String,
-    val isBankOfficialWarning: Boolean = false,
-    val bertScamProbability: Float = 0.5f,
-    val bertAttentionTokens: List<String> = emptyList(),
+    val hasSafetyAdviceWording: Boolean = false,
+    val heuristicMatchedTokens: List<String> = emptyList(),
     val isConversationalGreeting: Boolean = false
 )
 
@@ -50,10 +47,16 @@ data class DomainAnalysisResult(
 object RuleEngine {
 
     // Regex for PII Redaction (R28)
-    private val PHONE_REGEX = Regex("""(?:\+91[\-\s]?)?[6-9]\d{9}""")
+    private val PHONE_REGEX = Regex("""(?<!\d)(?:\+91[\-\s]?)?[6-9]\d{9}(?!\d)""")
     private val CARD_REGEX = Regex("""\b(?:\d{4}[-\s]?){3}\d{4}\b""")
-    private val UPI_REGEX = Regex("""\b[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}\b""")
-    private val OTP_REGEX = Regex("""(?i)\b(?:otp|code|pin)\s*(?:is|:)?\s*(\d{4,8})\b""")
+    private val EMAIL_REGEX = Regex("""(?i)\b[a-z0-9._%+-]{1,64}@[a-z0-9.-]+\.[a-z]{2,24}\b""")
+    private val UPI_REGEX = Regex("""\b[a-zA-Z0-9.\-_]{1,256}@[a-zA-Z][a-zA-Z0-9]{1,63}\b""")
+    private val OTP_REGEX = Regex("""(?i)\b(?:otp|one[- ]time password|code|pin|cvv)\s*(?:is|:|=)?\s*(\d{3,8})\b""")
+    private val ACCOUNT_REGEX = Regex("""(?i)\b(?:a/c|account|acct)(?:\s*(?:no\.?|number))?\s*[:#-]?\s*(?:\d[ -]?){8,18}\b""")
+    private val REFERENCE_REGEX = Regex("""(?i)\b(?:utr|rrn|txn(?:\s*id)?|transaction(?:\s*id)?|reference(?:\s*(?:no\.?|number))?)\s*[:#-]?\s*[A-Z0-9-]{6,30}\b""")
+    private val AADHAAR_REGEX = Regex("""(?<!\d)[2-9](?:[ -]?\d){11}(?!\d)""")
+    private val LONG_NUMBER_REGEX = Regex("""(?<!\d)\d(?:[ -]?\d){7,17}(?!\d)""")
+    private val SECRET_REGEX = Regex("""(?i)\b(?:password|passwd|secret|token|api[-_ ]?key|bearer)\s*[:=]\s*[^\s,;]+""")
 
     fun redactPII(input: String): RedactionResult {
         var result = input
@@ -75,9 +78,30 @@ object RuleEngine {
         // Mask card numbers
         result = CARD_REGEX.replace(result) { match ->
             count++
-            val masked = "••••-••••-••••-${match.value.takeLast(4)}"
+            val masked = "••••-••••-••••-${match.value.filter(Char::isDigit).takeLast(4)}"
             entities.add("Card: $masked")
             masked
+        }
+
+        result = ACCOUNT_REGEX.replace(result) { match ->
+            count++
+            entities.add("Account number: [REDACTED]")
+            "[ACCOUNT REDACTED]"
+        }
+        result = REFERENCE_REGEX.replace(result) { match ->
+            count++
+            entities.add("Transaction reference: [REDACTED]")
+            "[REFERENCE REDACTED]"
+        }
+        result = AADHAAR_REGEX.replace(result) { match ->
+            count++
+            entities.add("Identity number: [REDACTED]")
+            "[ID NUMBER REDACTED]"
+        }
+        result = EMAIL_REGEX.replace(result) { match ->
+            count++
+            entities.add("Email: [REDACTED]")
+            "[EMAIL REDACTED]"
         }
 
         // Mask UPI ID: 7349123456@ptaxis -> 7349••••••@ptaxis
@@ -92,6 +116,20 @@ object RuleEngine {
             masked
         }
 
+        result = SECRET_REGEX.replace(result) { match ->
+            count++
+            entities.add("Credential: [REDACTED]")
+            "[SECRET REDACTED]"
+        }
+
+        // Also mask long digit strings when they are not labelled.
+        result = LONG_NUMBER_REGEX.replace(result) { match ->
+            val digits = match.value.filter(Char::isDigit)
+            count++
+            entities.add("Long number: [REDACTED]")
+            "${digits.take(2)}••••••${digits.takeLast(2)}"
+        }
+
         // Mask OTPs
         result = OTP_REGEX.replace(result) { match ->
             count++
@@ -100,7 +138,6 @@ object RuleEngine {
         }
 
         return RedactionResult(
-            originalText = input,
             redactedText = result,
             itemsRedactedCount = count,
             redactedEntities = entities
@@ -125,54 +162,51 @@ object RuleEngine {
         return safetyKeywords.any { lower.contains(it) }
     }
 
-    // Deterministic Rule Analysis + Bharat-BERT NLP Engine
+    // Deterministic Rule Analysis + Local heuristic NLP Engine
     fun analyzeText(input: String): VerdictResult {
         val trimmed = input.trim()
         val lower = trimmed.lowercase()
 
-        // 0. Bharat-BERT Conversational & Benign Greeting Check (Prevents false positives on "hi")
-        val bertResult = BharatBertScamClassifier.classify(trimmed)
-        if (bertResult.isConversationalGreeting) {
+        // 0. Local heuristic Conversational & Benign Greeting Check (Prevents false positives on "hi")
+        val heuristicResult = HeuristicScamClassifier.classify(trimmed)
+        if (heuristicResult.isConversationalGreeting) {
             return VerdictResult(
                 bucket = VerdictBucket.SEEMS_OK,
-                confidence = 0.99f,
                 familyCode = null,
-                matchedRuleTitle = "Bharat-BERT: Normal Conversation (Benign)",
+                matchedRuleTitle = "Local heuristic: Normal Conversation (Benign)",
                 reasons = listOf(
                     "Ye aam baat-cheet ya greeting hai (e.g. hi/hello)",
-                    "Koi scam, financial threat, ya urgency signal nahi mila",
-                    "Bharat-BERT classification: 0% fraud risk"
+                    "No listed scam-pattern rule matched this short greeting.",
+                    "A greeting match does not verify any later sender, recipient, or payment."
                 ),
                 matKaro = "Koi alert ki zarurat nahi hai.",
                 karo = listOf("Aap AI Sanchalak se koi bhi payment fraud ya scam sawal poochh sakte hain."),
-                citation = "Bharat-BERT Intent Classifier (Benign Conversation)",
+                citation = "Local greeting check (not a verification)",
                 hindiVoiceSummary = "नमस्ते! मैं आपकी क्या सहायता कर सकता हूँ?",
                 isConversationalGreeting = true,
-                bertScamProbability = bertResult.scamProbability,
-                bertAttentionTokens = emptyList()
+                heuristicMatchedTokens = emptyList()
             )
         }
 
-        // 1. Check for official bank awareness message first (R27 negation)
+        // 1. Detect safety-advice wording only; this does not authenticate the sender.
         if (isOfficialBankWarning(lower)) {
             return VerdictResult(
-                bucket = VerdictBucket.SEEMS_OK,
-                confidence = 0.96f,
+                bucket = VerdictBucket.PAUSE_NAHI_BATA,
                 familyCode = null,
-                matchedRuleTitle = "R27: Bank Official Safety Awareness",
+                matchedRuleTitle = "R27: Safety-advice wording (sender unverified)",
                 reasons = listOf(
-                    "Ye bank ka official safety advisory message hai",
-                    "Message me OTP ya sensitive data maangne ke bajaye bachne ki salah hai",
-                    "Official bank negation patterns match huye hain"
+                    "This text contains advice about protecting an OTP or sensitive information.",
+                    "A local wording match cannot verify that the sender is your bank.",
+                    "Open your bank app or use contact details you obtain independently."
                 ),
-                matKaro = "Is advisory ko ignore mat karo, dosto ke sath share karo.",
+                matKaro = "Do not follow links or call numbers supplied in an unverified message.",
                 karo = listOf(
-                    "Alert ko follow karo aur OTP kisi ko mat dena.",
-                    "Agar koi aisi call aaye to turant 1930 par complain karein."
+                    "Check the warning through your bank's app or independently obtained contact details.",
+                    "Never share an OTP or PIN with a caller or message sender."
                 ),
-                citation = "Library R27 (Negation & Official Advisories)",
-                hindiVoiceSummary = "यह आपके बैंक की आधिकारिक सुरक्षा चेतावनी है। इसे ध्यान से पढ़ें और अपना ओटीपी या पिन किसी को न दें।",
-                isBankOfficialWarning = true
+                citation = "Local text-pattern rule R27 · sender not authenticated",
+                hindiVoiceSummary = "संदेश में सुरक्षा सलाह के शब्द हैं, लेकिन प्रेषक सत्यापित नहीं है। बैंक के आधिकारिक ऐप या स्वतंत्र रूप से मिले नंबर से जांचें।",
+                hasSafetyAdviceWording = true
             )
         }
 
@@ -183,12 +217,11 @@ object RuleEngine {
         ) {
             return VerdictResult(
                 bucket = VerdictBucket.SCAM_LIKELY,
-                confidence = 0.99f,
                 familyCode = "F1",
                 matchedRuleTitle = "F1: Digital Arrest & Fake Police Threat",
                 reasons = listOf(
                     "CBI, Police ya TRAI kabhi video call par arrest nahi karte",
-                    "Dara kar 'security deposit' ya 'verification transfer' mangna 100% scam hai",
+                    "A request for a security deposit or verification transfer is a strong warning sign; this screen cannot authenticate the sender.",
                     "Supreme Court aur MHA ne 'Digital Arrest' ko criminal syndicate ghoshit kiya hai"
                 ),
                 matKaro = "Koi bhi paise kisi 'Police Verification Account' me transfer MAT KARO. Video call turant kato.",
@@ -209,7 +242,6 @@ object RuleEngine {
         ) {
             return VerdictResult(
                 bucket = VerdictBucket.SCAM_LIKELY,
-                confidence = 0.98f,
                 familyCode = "F3",
                 matchedRuleTitle = "F3: Telegram Task & Prepaid Deposit Scam",
                 reasons = listOf(
@@ -234,7 +266,6 @@ object RuleEngine {
         ) {
             return VerdictResult(
                 bucket = VerdictBucket.SCAM_LIKELY,
-                confidence = 0.99f,
                 familyCode = "F4",
                 matchedRuleTitle = "F4: Scan QR to Receive / UPI PIN Trap",
                 reasons = listOf(
@@ -259,7 +290,6 @@ object RuleEngine {
         ) {
             return VerdictResult(
                 bucket = VerdictBucket.SCAM_LIKELY,
-                confidence = 0.97f,
                 familyCode = "F2",
                 matchedRuleTitle = "F2: Remote Access APK & Fake KYC Trap",
                 reasons = listOf(
@@ -285,7 +315,6 @@ object RuleEngine {
             val isFakeReg = lower.contains("inz99") || lower.contains("sebi registered") && !lower.contains("sebi.gov.in")
             return VerdictResult(
                 bucket = if (isFakeReg) VerdictBucket.SCAM_LIKELY else VerdictBucket.CAUTION,
-                confidence = if (isFakeReg) 0.95f else 0.85f,
                 familyCode = "F5",
                 matchedRuleTitle = "F5: Unregistered Advisory & Fake SEBI Registration",
                 reasons = listOf(
@@ -307,7 +336,6 @@ object RuleEngine {
         if (lower.contains("electricity") && (lower.contains("disconnect") || lower.contains("tonight at") || lower.contains("bijli"))) {
             return VerdictResult(
                 bucket = VerdictBucket.SCAM_LIKELY,
-                confidence = 0.96f,
                 familyCode = "F6",
                 matchedRuleTitle = "F6: Fake Electricity Bill Disconnection",
                 reasons = listOf(
@@ -331,7 +359,6 @@ object RuleEngine {
         ) {
             return VerdictResult(
                 bucket = VerdictBucket.CAUTION,
-                confidence = 0.82f,
                 familyCode = null,
                 matchedRuleTitle = "CAUTION: Urgency & High-Reward Pattern",
                 reasons = listOf(
@@ -349,51 +376,47 @@ object RuleEngine {
             )
         }
 
-        // 9. Bharat-BERT Deep Neural Model Promotion
-        if (bertResult.scamProbability >= 0.75f && bertResult.predictedFamily != null) {
+        // 9. Local keyword-pattern rules
+        if (heuristicResult.matchedFamily != null) {
             return VerdictResult(
                 bucket = VerdictBucket.SCAM_LIKELY,
-                confidence = bertResult.scamProbability,
-                familyCode = bertResult.predictedFamily,
-                matchedRuleTitle = bertResult.predictedFamilyTitle,
+                familyCode = heuristicResult.matchedFamily,
+                matchedRuleTitle = heuristicResult.matchedFamilyTitle,
                 reasons = listOf(
-                    "Bharat-BERT model ne code-mixed threat triggers detect kiye",
-                    "Attention tokens: ${bertResult.attentionTokens.joinToString(", ")}",
-                    bertResult.analysisExplanation
+                    "Local keyword rules matched a listed pattern; this is a heuristic screen, not verification.",
+                    "Matched terms: ${heuristicResult.matchedTokens.joinToString(", ")}",
+                    heuristicResult.analysisExplanation
                 ),
                 matKaro = "Koi bhi payment ya sensitive details share MAT KARO.",
                 karo = listOf(
                     "Sender ko turant block karein.",
                     "National Cyber Crime Helpline 1930 par complaint karein."
                 ),
-                citation = "Bharat-BERT Neural Classifier · ${bertResult.predictedFamily}",
-                hindiVoiceSummary = "सतर्क रहें! भारत-बर्ट मॉडल ने इस संदेश में फ्रॉड के लक्षण पाए हैं। कोई भुगतान न करें।",
-                bertScamProbability = bertResult.scamProbability,
-                bertAttentionTokens = bertResult.attentionTokens
+                citation = "Local keyword heuristics · ${heuristicResult.matchedFamily}",
+                hindiVoiceSummary = "सतर्क रहें। स्थानीय नियमों में कुछ संकेत मिले हैं; प्रेषक की स्वतंत्र रूप से जांच करें।",
+                heuristicMatchedTokens = heuristicResult.matchedTokens
             )
         }
 
         // Default honest bucket: PAUSE - NAHI BATA SAKTA (honest bucket principle)
         return VerdictResult(
             bucket = VerdictBucket.PAUSE_NAHI_BATA,
-            confidence = 0.50f,
             familyCode = null,
-            matchedRuleTitle = "PAUSE: Paka Nahi Bata Sakta (Low-Confidence / Novel Pattern)",
+            matchedRuleTitle = "PAUSE: Paka Nahi Bata Sakta (Inconclusive / Novel Pattern)",
             reasons = listOf(
                 "Is message me hamare 35 threat patterns me se koi direct match nahi mila",
                 "App jhootha bharosa nahi deti (honest bucket policy)",
-                "Analyst desk aur Gemini deep investigation ki zarurat hai"
+                "This screen cannot determine whether the message or sender is safe."
             ),
             matKaro = "Anjaan payee ko payment MAT KARO jab tak confirm na ho.",
             karo = listOf(
                 "Do sawal ka jawab dein: Kya kisi anjaan vyakti ne paisa maanga hai?",
                 "AI Sanchalak me Deep Thinking mode on karke poochhein.",
-                "Zarurat padne par Human Analyst review queue me bhejein."
+                "Use an official bank or government channel if you need help."
             ),
-            citation = "Honest Bucket Principle · Intel Desk Escalation",
+            citation = "Local heuristics only · no identity or payment verification",
             hindiVoiceSummary = "मैं पक्का नहीं बता सकता। यह कोई नया पैटर्न हो सकता है। कृपया सतर्क रहें और बिना जांचे पैसे न भेजें।",
-            bertScamProbability = bertResult.scamProbability,
-            bertAttentionTokens = bertResult.attentionTokens
+            heuristicMatchedTokens = heuristicResult.matchedTokens
         )
     }
 

@@ -180,7 +180,7 @@ fun ChatBeforePayScreen(
                         tint = tierColor
                     )
                     Text(
-                        text = if (isEscalatedToT3) "TIER T3: HOLD + HUMAN ANALYST ESCALATION" else frictionTier.uppercase(),
+                        text = if (isEscalatedToT3) "SIMULATED TIER T3: LOCAL WARNING" else frictionTier.uppercase(),
                         style = MaterialTheme.typography.titleSmall,
                         color = tierColor,
                         fontWeight = FontWeight.Bold
@@ -189,11 +189,11 @@ fun ChatBeforePayScreen(
 
                 Text(
                     text = if (isEscalatedToT3) {
-                        "Aapke saath anjaan number se lambi baat hui hai ya officer/offer ka dabav hai. Payment hold par hai — analyst review window chalu hai."
+                        "Yeh is demo screen ka local warning hai. SatarkPay na payment rok sakta hai na kisi analyst ko alert bhejta hai."
                     } else if (frictionTier.contains("T2")) {
-                        "Unknown number se chat ke turant baad payment app khula hai. 8 minute cooling period me chat dobara check karein."
+                        "Is demo mein aapke chune hue chat context ke baad cooling period dikhaya ja raha hai. SatarkPay background mein apps ya calls monitor nahi karta."
                     } else {
-                        "Saved contact ke sath safe fast path active hai. Kripya naye amount verify karein."
+                        "Saved-contact selection is a self-reported demo input, not a verified identity or safe-payment result."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = SatarkInk
@@ -323,7 +323,7 @@ fun ChatBeforePayScreen(
                 )
             }
 
-            // Proceed Button (Only if user has 100% verified)
+            // This button only completes the local demo; it does not initiate a payment.
             OutlinedButton(
                 onClick = onProceedPayment,
                 modifier = Modifier
@@ -336,7 +336,7 @@ fun ChatBeforePayScreen(
                 Icon(Icons.Default.Check, contentDescription = null, tint = SatarkOk)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Maine 100% Verify Kar Liya — Phir Pay Karo",
+                    text = "Finish this check · no payment initiated",
                     color = SatarkOk,
                     style = MaterialTheme.typography.bodyMedium
                 )

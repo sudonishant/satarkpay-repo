@@ -3,9 +3,9 @@
 # 🛡️ SatarkPay
 ### **⚡ 60 Seconds Before Payment > 60 Minutes After Payment ⏳**
 
-**Real-Time, On-Device UPI Scam Interception & Zero-Trust Defense Matrix**
+**Local UPI Scam-Pattern Screening & Payment Friction Demo**
 
-[![Bharat-BERT NLP](https://img.shields.io/badge/Bharat--BERT-On--Device%20NLP%20Engine-00F2FE?style=for-the-badge&logo=android)](app/satarkpay-android/)
+[![Heuristic Rules](https://img.shields.io/badge/Screening-Local%20Heuristic%20Rules-00F2FE?style=for-the-badge&logo=android)](app/satarkpay-android/)
 [![Air-Gap Sandbox](https://img.shields.io/badge/Air--Gap-Zero--Trust%20Link%20Sandbox-10B981?style=for-the-badge)](app/satarkpay-android/)
 [![SEBI Sangyan](https://img.shields.io/badge/SEBI%20%C3%97%20NSDL-SANGYAN%202026-F59E0B?style=for-the-badge)](SatarkPay_SANGYAN_Final.pptx)
 [![License: MIT](https://img.shields.io/badge/License-MIT-6366F1?style=for-the-badge)](LICENSE)
@@ -49,25 +49,25 @@ UPI transactions settle in under 400 milliseconds. Once approved with a 6-digit 
 | Defense Dimension | ⏱️ 60 Seconds Before Payment *(Pre-PIN Shield)* | ⏳ 60 Minutes After Payment *(The Golden Hour)* |
 |---|---|---|
 | **The Situation** | The scammer is rushing you on a call. Digital arrest, fake refund, urgent KYC, or screen-sharing pressure is peaking. | Money has left your account. Fraud syndicates are moving funds through 3 tiers of mule bank accounts and crypto P2P. |
-| **SatarkPay Action** | **Breaks psychological coercion.** Evaluates 8 scam dimensions with on-device **Bharat-BERT NLP**, opens suspicious URLs in an **Air-Gap Sandbox**, detects screen sharing/calls, and activates the cooling-off dwell gate. | **Automates the recovery sprint.** Compiles a 1-click structured, redacted CFCFRMS evidence dossier for **1930 Helpline** and **cybercrime.gov.in** in under 10 seconds. |
-| **Recovery Rate** | **100% prevented** — zero money leaves your account. | **Time-critical** — freezing success drops sharply every minute funds disperse across mule networks. |
+| **SatarkPay Action** | Shows a local rule-based risk screen and a user-driven UPI app handoff. It does not inspect a bank transaction, verify the recipient, or control other payment apps. | Builds an editable, best-effort redacted incident-note draft. It does not file a complaint, contact 1930, or establish evidence authenticity or custody. |
+| **Outcome** | Screening may miss scams or flag legitimate activity; it cannot guarantee prevention. Confirm recipient and amount in your own UPI/bank app. | Any freeze, report, or recovery must be requested by the user through the relevant bank or official service. |
 | **Friction & Cost** | 60 seconds of calm cognitive pause. Free, offline, instant. | Weeks of cyber-cell visits, police FIRs, bank disputes, and court orders. |
 
-**The math is irrefutable:** *Stopping fraud in the 60 seconds before payment is 1,000× faster, cheaper, and more effective than chasing stolen funds in the 60 minutes after payment.*
+*Pausing to check a request can help a user think, but this demo cannot guarantee fraud prevention or recovery.*
 
 ---
 
-## 🛡️ 3D Threat Interception Pipeline
+## 🛡️ Conceptual screening flow
 
-SatarkPay operates a 3-layer zero-trust defense matrix running 100% on-device with zero plaintext leakage:
+This graphic is conceptual. The current app does not monitor incoming messages or background activity; chat cloud sharing requires an in-app opt-in and uses best-effort redaction.
 
 <p align="center">
   <img src="assets/satarkpay-pipeline-3d.svg" alt="SatarkPay 3D Threat Interception Pipeline" width="100%" style="border-radius:12px; box-shadow: 0 8px 24px rgba(0,0,0,0.4);" />
 </p>
 
-* **Layer 1: Attack Surface Interception** — Monitors incoming social vectors across WhatsApp, Telegram, SMS, malicious APK drops, and inverted QR codes.
-* **Layer 2: On-Device Threat Shield** — Powered by the Bharat-BERT NLP engine, Air-Gap Link Sandbox, screen-share audits, and 38 deterministic threat rules in `<12ms`.
-* **Layer 3: Execution & Golden Hour Recovery** — Protects legitimate UPI apps (GPay, PhonePe, Paytm, BHIM) with vernacular voice friction, and equips victims with instant CFCFRMS 1930 dossiers.
+* **Layer 1: User-provided input** — The user can enter text, links, payment details, or scan a QR; the app does not read WhatsApp, Telegram, SMS, or calls.
+* **Layer 2: Local pattern screen** — Deterministic rules can flag listed patterns. They are not a trained language model, calibrated probability, identity check, or guarantee.
+* **Layer 3: User-directed next steps** — The app can show guidance or a user-triggered UPI app handoff; it cannot control other apps, file a complaint, or confirm recovery.
 
 ---
 
@@ -80,10 +80,10 @@ SatarkPay operates a 3-layer zero-trust defense matrix running 100% on-device wi
 | **Four tiers** | `LOW 0–2` · `CAUTION 3–5` · `HIGH 6–9` · `CRITICAL 10+`. Cooling-off is 30 s at CAUTION, 60 s at HIGH. At CRITICAL the pay action is withheld and **no countdown is shown** — a countdown would imply the payment becomes available. |
 | **Thirteen message patterns** | Plus four *legitimacy* markers that subtract points, so a real debit alert is never flagged for containing the word "OTP". |
 | **Link analysis without a blacklist** | A blacklist is stale the day a domain is registered. Instead the string is decomposed: brand + action word, digits in a brand, bulk TLD, punycode — and compared against the real registrable domain it is imitating. |
-| **Redaction that runs first** | Account numbers, card numbers, UPI handles, emails and OTP/PIN digits are masked before they reach the screen, the clipboard or a saved file. Scam **links are deliberately kept** — they are the most useful thing you can hand an investigator. |
-| **Evidence pack** | Turns what happened into a structured, redacted record you can paste into cybercrime.gov.in or hand to your bank. |
+| **Best-effort redaction** | Local patterns mask several common identifiers; they may miss sensitive details. Review the draft before copying, downloading, or opting in to cloud analysis. |
+| **Incident-note draft** | Produces a user-editable note. It is not an official complaint, legal evidence, a hash-based chain of custody, or a submission to cybercrime.gov.in or a bank. |
 | **Emergency mode** | Money already gone: seven steps in the order that changes the outcome, and the two things that will happen next — including the "recovery agent" who will call you within days. |
-| **0 bytes uploaded** | No account, no server, no analytics. The whole app is static files running a rules engine in your browser. |
+| **Local by default, cloud optional** | Browser rules run locally. Android Gemini chat is off until the user opts in; opted-in text and recent history may be sent to Google after best-effort redaction. |
 
 ---
 
@@ -235,7 +235,7 @@ service worker works from `file://` too.
 
 ### Android Native App & APK
 
-The native Android app (`app/satarkpay-android/`) brings SatarkPay's attack-chain scoring engine natively to Android with Material 3, real-time background protection, and accessibility checks:
+The Android prototype (`app/satarkpay-android/`) provides user-invoked local screens and an optional Gemini chat path. It does not monitor calls, run background protection, or verify bank activity:
 
 - **Download APK:** Get the latest release `SatarkPay-v2.1-English.apk` directly from GitHub Releases or compile locally.
 - **Build APK locally:**
@@ -245,41 +245,40 @@ The native Android app (`app/satarkpay-android/`) brings SatarkPay's attack-chai
   # Output APK generated at:
   # app/build/outputs/apk/debug/app-debug.apk
   ```
-- **Key Features in v2.1:**
-  - 🧠 **Bharat-BERT On-Device Scam Classifier (`BharatBertScamClassifier.kt`):** 8-vector NLP threat detection (Digital Arrest, APK RAT, Inverted QR, Telegram Task Ponzi, Fake SEBI IPO, Advance Fee, Loan App Extortion, Utility Cutoff) with token attention heatmaps. Casual conversational greetings ("hi", "hello", "namaste") bypass checks cleanly with 0 false positives.
-  - 🌐 **Air-Gap Link Sandbox (`AirGapLinkCheckerScreen.kt`):** Isolated zero-trust web environment with disabled JavaScript execution, blocked storage/cookies, intent interception, and real-time domain threat scoring (L1-L4).
-  - 👥 **Koo Scam Community Feed (`CommunityScamAwarenessScreen.kt`):** Verified community intelligence stream grounded in real cyber police cases (Cases 18, 13, 02, 22, 10), Hindi TTS voice playback, and active discussions between Prince Kumar Singh, Nishant, and Kartik.
-  - 📸 **CameraX Live QR Interceptor:** Real-time camera scanner detecting inverted QR codes ("Scan QR to Receive Money") before the user can scan them in their banking app.
-  - 📞 **Call & Screen-Share Awareness:** Detects active voice/video calls and AnyDesk / TeamViewer / RustDesk sessions during UPI transactions.
-  - 🚨 **Golden Hour 1-Click Dossier:** Generates redacted, timestamped evidence packs ready for 1930 / cybercrime.gov.in in under 10 seconds.
+* **Current Android behavior:**
+  - **Local pattern screen:** Deterministic keyword/rule heuristics; no trained Bharat-BERT model or calibrated probability.
+  - **SafePay and QR:** User-entered details and valid UPI QR fields can feed a local risk screen. A UPI app handoff is user-initiated; SatarkPay does not know whether a transfer completed.
+  - **Gemini chat:** Cloud sharing is off by default and requires an in-app opt-in. If enabled, current text and up to 11 prior turns are sent after best-effort redaction; redaction can miss sensitive content.
+  - **Payee ledger:** Some displayed rows are synthetic demo data. Older records default to unknown provenance; a user mark is not provider verification.
+  - **Evidence:** The Android evidence-export action is unavailable in this build. No report is saved, signed, or submitted by that screen.
 
-### 📱 Android Native App Screenshots (v2.1)
+### 📱 Android Prototype Screenshots (v2.1)
 
-Experience real-time on-device scam interception, permission auditing, and Koo community intelligence:
+Illustrative captures only. Some images contain legacy/mockup wording; they are not evidence of live monitoring, identity checks, provider integration, or complaint submission.
 
 | 🛡️ Home & 3D Shield | ⚡ SafePay Pre-Payment Broker | 👥 Koo Scam Community Live Intel |
 |:---:|:---:|:---:|
 | <img src="assets/screenshots/app/01_home_screen_shield.jpg" width="230" alt="SatarkPay Home Screen Shield" /> | <img src="assets/screenshots/app/05_safepay_digital_arrest_coercion.jpg" width="230" alt="SafePay Digital Arrest Simulation" /> | <img src="assets/screenshots/app/08_koo_community_feed_prince.jpg" width="230" alt="Koo Scam Community Feed - Prince Kumar Singh" /> |
-| *Active Remote Tool Monitor & Pre-Pay Interceptor* | *Digital Arrest CBI Coercion & Call State Trigger* | *Verified Case 10 Forensics & Audio Playback* |
+| *User-selected context and local risk screen* | *Digital-arrest example; context is user-selected* | *Community example; not independently verified* |
 
 | 🧭 AI Sanchalak Cyber Advisor | 🔍 Permission & Overlay Auditor | 🚨 M7 Incident Dossier & Forensics |
 |:---:|:---:|:---:|
 | <img src="assets/screenshots/app/07_ai_sanchalak_cyber_advisor.jpg" width="230" alt="AI Sanchalak Advisor Chat" /> | <img src="assets/screenshots/app/12_permission_auditor_overview.jpg" width="230" alt="Permission Auditor Overview" /> | <img src="assets/screenshots/app/10_m7_evidence_incident_dossier.jpg" width="230" alt="Incident Dossier & Hashes" /> |
-| *On-Device PII-Sanitized Gemini Cyber Assistant* | *230 Apps Audited for SMS, Location & Accessibility* | *Exportable CFCFRMS 1930 Cyber Cell Dossier* |
+| *Optional Gemini path; best-effort redaction after opt-in* | *Permission-audit interface; access depends on Android permissions* | *Legacy evidence-export mockup; export is unavailable* |
 
 <details>
-<summary><b>🔍 View More Android App Screens (Payee Ledger, Specialized Tools, Analyst Console, Evidence Attachments)</b></summary>
+<summary><b>🔍 View More Illustrative Android Screens (Synthetic Ledger, Local Tools, Analyst Mockup, Evidence)</b></summary>
 <br/>
 
-| Verified Payee Ledger | Specialized Security Tools | Koo Community (Case 13) | Threat Analyst Console |
+| Synthetic Payee Ledger Sample | Local Security Tools | Community Example | Local Analyst Mockup |
 |:---:|:---:|:---:|:---:|
 | <img src="assets/screenshots/app/02_home_security_payees.jpg" width="180" /> | <img src="assets/screenshots/app/03_home_specialized_tools.jpg" width="180" /> | <img src="assets/screenshots/app/09_koo_community_feed_nishant_kartik.jpg" width="180" /> | <img src="assets/screenshots/app/14_threat_analyst_console_c1_c4.jpg" width="180" /> |
-| *Encrypted Local Directory* | *Air-Gap, Radar & Mandates* | *Nishant & Kartik Alerts* | *C1-C4 Triage Queue* |
+| *Device-local data; no identity verification* | *Prototype tool screens; availability varies* | *Example content; not independently verified* | *No staffed analyst service is implied* |
 
-| SafePay Verified Payee | M7 Evidence Attachments | Permission Detail Audit | SafePay Ledger Input |
+| SafePay Local Known Mark | Evidence Screen Mockup | Permission Detail Screen | SafePay Ledger Input |
 |:---:|:---:|:---:|:---:|
 | <img src="assets/screenshots/app/06_safepay_verified_beneficiary.jpg" width="180" /> | <img src="assets/screenshots/app/11_m7_evidence_attachments_emergency.jpg" width="180" /> | <img src="assets/screenshots/app/13_permission_auditor_detail.jpg" width="180" /> | <img src="assets/screenshots/app/04_safepay_broker_input.jpg" width="180" /> |
-| *Sharma Kirana 25% Safe* | *Emergency Action Pack* | *Swiggy SMS Reading Audit* | *Payee & VPA Input* |
+| *Synthetic sample; no safety percentage* | *No automatic filing or export* | *Illustrative permission details* | *User-entered VPA; recipient not verified* |
 
 </details>
 
@@ -329,7 +328,7 @@ Registration is a starting filter, not a verdict.
 
 ## Sources the content is built on
 
-Only public, verifiable material — no invented statistics anywhere in the app:
+Public sources inform general safety guidance. Sample records, counts, and example cases in the prototype are synthetic and must not be treated as reported statistics:
 
 - NPCI — UPI handle (PSP) code list and the rule that a QR scan can only debit
 - RBI — customer liability for unauthorised electronic transactions; report promptly

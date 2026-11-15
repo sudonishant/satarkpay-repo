@@ -137,7 +137,7 @@ private fun C2CaseDetailTab() {
         modifier = Modifier.verticalScroll(scrollState),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("CASE INVESTIGATION · SP-4091", style = MaterialTheme.typography.labelSmall, color = SatarkAccent, fontWeight = FontWeight.Bold)
+                Text("ILLUSTRATIVE SAMPLE · NOT AN INVESTIGATED CASE", style = MaterialTheme.typography.labelSmall, color = SatarkAccent, fontWeight = FontWeight.Bold)
 
         Card(
             shape = RoundedCornerShape(12.dp),
@@ -153,10 +153,10 @@ private fun C2CaseDetailTab() {
                 Divider(color = SatarkBorder)
 
                 Text("Analyst Override & Direct Guidance:", style = MaterialTheme.typography.labelSmall, color = SatarkInk, fontWeight = FontWeight.Bold)
-                Text("Confirm 100% scam. Dispatch automated Hindi voice callback explaining CBI protocols.", style = MaterialTheme.typography.bodySmall, color = SatarkDim)
+                Text("Review the sample signals. This local demo does not establish fraud or contact the recipient.", style = MaterialTheme.typography.bodySmall, color = SatarkDim)
 
                 Button(onClick = {}, colors = ButtonDefaults.buttonColors(containerColor = SatarkDanger), modifier = Modifier.fillMaxWidth()) {
-                    Text("Push SCAM LIKELY Verdict & Cancel Payment", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Mark sample suspicious (local only)", color = Color.White, fontWeight = FontWeight.Bold)
                 }
             }
         }

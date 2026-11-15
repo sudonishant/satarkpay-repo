@@ -264,15 +264,15 @@ SP.INTEL = [
 ];
 
 /* ---------------------------------------------------------- sample payee --
-   Used by the ledger/autopay screens for a realistic, fully local demo.
+   Synthetic local demo data; not a record of any user's transactions.
    ------------------------------------------------------------------------ */
 
 SP.SAMPLE_LEDGER = [
-  { vpa: 'ramesh.kirana@ybl',      amt: 240,   when: 'Today, 08:12',   known: true,  n: 'Kirana — regular' },
-  { vpa: 'blu.dart.courier@paytm', amt: 1890,  when: 'Yesterday, 19:04', known: false, n: 'First-time payee' },
-  { vpa: 'electricity.bihar@icici',amt: 1420,  when: '02 Oct, 10:31', known: true,  n: 'BBPS biller' },
-  { vpa: 'tradepro.help@okaxis',   amt: 25000, when: '01 Oct, 21:47',  known: false, n: 'First-time payee' },
-  { vpa: 'sip.axis@icici',         amt: 2000,  when: '01 Oct, 06:00',  known: true,  n: 'SIP mandate' }
+  { vpa: 'ramesh.kirana@ybl',      amt: 240,   when: 'Today, 08:12',   known: true,  n: 'Kirana — regular', provenance: 'DEMO_SYNTHETIC' },
+  { vpa: 'blu.dart.courier@paytm', amt: 1890,  when: 'Yesterday, 19:04', known: false, n: 'First-time payee', provenance: 'DEMO_SYNTHETIC' },
+  { vpa: 'electricity.bihar@icici',amt: 1420,  when: '02 Oct, 10:31', known: true,  n: 'BBPS biller', provenance: 'DEMO_SYNTHETIC' },
+  { vpa: 'tradepro.help@okaxis',   amt: 25000, when: '01 Oct, 21:47',  known: false, n: 'First-time payee', provenance: 'DEMO_SYNTHETIC' },
+  { vpa: 'sip.axis@icici',         amt: 2000,  when: '01 Oct, 06:00',  known: true,  n: 'SIP mandate', provenance: 'DEMO_SYNTHETIC' }
 ];
 
 SP.SAMPLE_MANDATES = [

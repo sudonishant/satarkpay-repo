@@ -1,6 +1,8 @@
-# Verification log — kaunse command se kya nikla
+# Historical verification log — kaunse command se kya nikla
 
-Har number jo hum claim karte hain, uska **exact command + output** yahan hai. Sab runs 3 Oct 2026 (Asia/Kolkata) ke hain, is repo ke andar se.
+Yeh purane snapshot ka log hai, current build ya current feature proof nahi. M7 auto-report, email/call/payment-stop automation, analyst review, partial hashes, aur self-authored eval metrics ko product capability, authentic evidence, ya field accuracy ke roop me present na karein. Is local patch me Android evidence export aur automatic submission available nahi hain; the current Android unit suite also remains unverified here because the sandbox has no Android SDK.
+
+The entries below are retained as historical records. Their commands and results were not rerun for this revision.
 
 ---
 

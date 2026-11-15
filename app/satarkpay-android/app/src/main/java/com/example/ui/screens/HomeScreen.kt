@@ -431,7 +431,7 @@ fun HomeScreen(
             }
         }
 
-        // 4. VERIFIED BENEFICIARY DIRECTORY
+        // 4. SYNTHETIC PAYEE SAMPLES
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -449,17 +449,17 @@ fun HomeScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(Icons.Default.BookmarkBorder, contentDescription = null, tint = SatarkOk, modifier = Modifier.size(16.dp))
-                        Text("Verified Payee Directory", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = SatarkInk)
+                        Text("Demo payee samples", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = SatarkInk)
                     }
-                    Text("Encrypted Locally", fontSize = 10.sp, color = SatarkDim)
+                    Text("Synthetic · not verified", fontSize = 10.sp, color = SatarkDim)
                 }
 
-                BeneficiaryRow("Mom (Sunita Devi)", "mother.family@oksbi", "24 payments • Verified")
-                BeneficiaryRow("Sharma General Store", "sharma.kirana@icici", "11 payments • Verified")
-                BeneficiaryRow("Electricity Bill Utility", "sbpdcl.billpay@sbi", "4 payments • Verified")
+                BeneficiaryRow("Sample family contact", "mother.family@oksbi", "Synthetic sample · no payment history")
+                BeneficiaryRow("Sample shop", "sharma.kirana@icici", "Synthetic sample · identity unverified")
+                BeneficiaryRow("Sample biller", "sbpdcl.billpay@sbi", "Synthetic sample · identity unverified")
 
                 Text(
-                    text = "💡 SatarkPay automatically detects when a transfer is attempted to a brand new, unverified VPA and initiates safety checks.",
+                    text = "💡 SafePay screens details you enter before you choose whether to open a UPI app. It cannot monitor transfers or verify recipient identity.",
                     fontSize = 11.sp,
                     color = SatarkDim,
                     lineHeight = 15.sp

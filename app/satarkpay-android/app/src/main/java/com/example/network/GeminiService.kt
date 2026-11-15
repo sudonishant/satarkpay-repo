@@ -1,7 +1,6 @@
 package com.example.network
 
 import com.example.engine.RuleEngine
-import android.util.Base64
 import android.util.Log
 import com.example.BuildConfig
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +46,19 @@ object GeminiService {
         return key.isNotEmpty() && key != "MY_GEMINI_API_KEY"
     }
 
+    internal fun buildOutboundConversation(history: List<ChatMessage>, currentUserMessage: String): List<ChatMessage> {
+        val current = RuleEngine.redactPII(currentUserMessage).redactedText
+        val prior = history
+            .filter { it.sender == "user" || it.sender == "model" }
+            .takeLast(11)
+            .map { it.copy(text = RuleEngine.redactPII(it.text).redactedText) }
+            .toList()
+            .let { turns ->
+                if (turns.lastOrNull()?.sender == "user" && turns.last().text == current) turns.dropLast(1) else turns
+            }
+        return prior + ChatMessage(sender = "user", text = current)
+    }
+
     /**
      * Multi-turn chat generation with Sanchalak
      * Models:
@@ -57,11 +69,15 @@ object GeminiService {
     suspend fun sendChatMessage(
         history: List<ChatMessage>,
         userMessage: String,
+        explicitConsent: Boolean = false,
         modelName: String = "gemini-3.5-flash",
         enableHighThinking: Boolean = false,
         useGoogleSearch: Boolean = false,
         useGoogleMaps: Boolean = false
     ): Result<ChatMessage> = withContext(Dispatchers.IO) {
+        if (!explicitConsent) {
+            return@withContext Result.failure(Exception("Gemini cloud sharing is off. Enable it explicitly before sending content."))
+        }
         if (!hasValidApiKey()) {
             return@withContext Result.failure(Exception("Gemini API key is not configured. Please add your key in the Secrets panel."))
         }
@@ -74,15 +90,17 @@ object GeminiService {
             val sysParts = JSONArray()
             val sysText = JSONObject()
             sysText.put("text", """
-                You are AI Sanchalak, India's premier cybersecurity, UPI, and anti-fraud investigator in SatarkPay app.
-                You give decisive, honest, structured verdicts in 4 buckets:
+                You are an informational assistant in SatarkPay. You are not a bank, investigator, police service, or reporting channel.
+                You may explain observable rule signals but cannot verify identities, payment outcomes, evidence, reports, or official status.
+                Give cautious, structured guidance. Never claim certainty or a calibrated probability.
+                Use these screening buckets only:
                 1. SCAM LIKELY (🔴)
                 2. CAUTION (🟠)
                 3. PAUSE - NAHI BATA SAKTA (🔵)
                 4. SEEMS OK (🟢)
                 
                 Always structure your answers with:
-                - Verdict badge & Confidence level
+                - Screening result and observable signals; do not call it confidence or verification
                 - 3 Bullet Reasons explaining the scam mechanism
                 - MAT KARO (What NOT to do in bold red clarity)
                 - KARO (Immediate practical safe actions in Hinglish/English)
@@ -93,10 +111,9 @@ object GeminiService {
             systemInstruction.put("parts", sysParts)
             root.put("systemInstruction", systemInstruction)
 
-            // Conversation Contents
+            // Every prior turn and the current message are redacted before serialization.
             val contents = JSONArray()
-            for (msg in history.takeLast(12)) {
-                if (msg.sender == "system") continue
+            for (msg in buildOutboundConversation(history, userMessage)) {
                 val c = JSONObject()
                 c.put("role", if (msg.sender == "user") "user" else "model")
                 val parts = JSONArray()
@@ -106,16 +123,6 @@ object GeminiService {
                 c.put("parts", parts)
                 contents.put(c)
             }
-
-            // Append current user message
-            val currentTurn = JSONObject()
-            currentTurn.put("role", "user")
-            val currentParts = JSONArray()
-            val currentPart = JSONObject()
-            currentPart.put("text", RuleEngine.redactPII(userMessage).redactedText)
-            currentParts.put(currentPart)
-            currentTurn.put("parts", currentParts)
-            contents.put(currentTurn)
 
             root.put("contents", contents)
 
@@ -147,10 +154,14 @@ object GeminiService {
             }
 
             val requestBody = root.toString().toRequestBody(JSON_MEDIA_TYPE)
-            val url = "$BASE_URL$modelName:generateContent?key=$apiKey"
+            if (!modelName.matches(Regex("[A-Za-z0-9._-]{1,100}"))) {
+                return@withContext Result.failure(Exception("Invalid configured Gemini model ID"))
+            }
+            val url = "$BASE_URL$modelName:generateContent"
 
             val request = Request.Builder()
                 .url(url)
+                .header("x-goog-api-key", apiKey)
                 .post(requestBody)
                 .build()
 
@@ -158,7 +169,7 @@ object GeminiService {
             val respBody = response.body?.string() ?: ""
 
             if (!response.isSuccessful) {
-                Log.e(TAG, "Gemini API error: ${response.code} $respBody")
+                Log.e(TAG, "Gemini API request failed with HTTP ${response.code}; response body omitted")
                 return@withContext Result.failure(Exception("Gemini API error: ${response.code}"))
             }
 
@@ -197,7 +208,7 @@ object GeminiService {
                 }
             }
 
-            val replyText = textBuilder.toString().ifEmpty { "Verified by AI Sanchalak." }
+            val replyText = textBuilder.toString().ifEmpty { "Gemini returned no text." }
             Result.success(
                 ChatMessage(
                     sender = "model",
@@ -206,70 +217,8 @@ object GeminiService {
                 )
             )
         } catch (e: Exception) {
-            Log.e(TAG, "Chat request failed", e)
-            Result.failure(e)
-        }
-    }
-
-    /**
-     * Transcribe Audio using model gemini-3.5-transcribe
-     */
-    suspend fun transcribeAudio(
-        audioBytes: ByteArray,
-        mimeType: String = "audio/mp4"
-    ): Result<String> = withContext(Dispatchers.IO) {
-        if (!hasValidApiKey()) {
-            return@withContext Result.failure(Exception("Gemini API key is not configured."))
-        }
-
-        try {
-            val base64Audio = Base64.encodeToString(audioBytes, Base64.NO_WRAP)
-            val root = JSONObject()
-            val contents = JSONArray()
-            val contentObj = JSONObject()
-            val parts = JSONArray()
-
-            val textPart = JSONObject()
-            textPart.put("text", "Transcribe this audio recording accurately into text. Capture any Hindi, English, or Hinglish words verbatim.")
-            parts.put(textPart)
-
-            val audioPart = JSONObject()
-            val inlineData = JSONObject()
-            inlineData.put("mimeType", mimeType)
-            inlineData.put("data", base64Audio)
-            audioPart.put("inlineData", inlineData)
-            parts.put(audioPart)
-
-            contentObj.put("parts", parts)
-            contents.put(contentObj)
-            root.put("contents", contents)
-
-            val requestBody = root.toString().toRequestBody(JSON_MEDIA_TYPE)
-            val url = "${BASE_URL}gemini-3.5-transcribe:generateContent?key=$apiKey"
-
-            val request = Request.Builder()
-                .url(url)
-                .post(requestBody)
-                .build()
-
-            val response = client.newCall(request).execute()
-            val respBody = response.body?.string() ?: ""
-
-            if (!response.isSuccessful) {
-                return@withContext Result.failure(Exception("Transcription failed: ${response.code} $respBody"))
-            }
-
-            val jsonResponse = JSONObject(respBody)
-            val candidates = jsonResponse.optJSONArray("candidates")
-            val candidate = candidates?.optJSONObject(0)
-            val content = candidate?.optJSONObject("content")
-            val responseParts = content?.optJSONArray("parts")
-            val transcribedText = responseParts?.optJSONObject(0)?.optString("text") ?: ""
-
-            Result.success(transcribedText)
-        } catch (e: Exception) {
-            Log.e(TAG, "Transcribe failed", e)
-            Result.failure(e)
+            Log.e(TAG, "Chat request failed (${e.javaClass.simpleName}); message content omitted")
+            Result.failure(Exception("Gemini request failed; on-device rules remain available"))
         }
     }
 }

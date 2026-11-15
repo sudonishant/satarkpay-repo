@@ -36,6 +36,8 @@ fun SanchalakChatScreen(
     isRecordingAudio: Boolean,
     enableThinking: Boolean,
     onToggleThinking: (Boolean) -> Unit,
+    enableCloudAnalysis: Boolean,
+    onToggleCloudAnalysis: (Boolean) -> Unit,
     enableSearchGrounding: Boolean,
     onToggleSearchGrounding: (Boolean) -> Unit,
     enableMapsGrounding: Boolean,
@@ -109,9 +111,9 @@ fun SanchalakChatScreen(
                             }
                         }
                         Text(
-                            text = if (redactionCount > 0) "🔒 $redactionCount sensitive items masked before AI analysis" else "🔒 Pre-upload PII Sanitization active (OTPs & accounts masked)",
+                            text = if (enableCloudAnalysis) "Gemini cloud sharing is ON for new messages" else "On-device checks only · Gemini cloud sharing is OFF",
                             style = MaterialTheme.typography.bodySmall,
-                            color = SatarkOk,
+                            color = if (enableCloudAnalysis) SatarkWarn else SatarkOk,
                             fontSize = 11.sp
                         )
                     }
@@ -130,6 +132,30 @@ fun SanchalakChatScreen(
                     }
                 }
 
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = if (enableCloudAnalysis) SatarkWarnAlpha else SatarkPanelCard),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Gemini cloud analysis", fontWeight = FontWeight.Bold, color = SatarkInk, fontSize = 13.sp)
+                            Text(
+                                text = if (enableCloudAnalysis)
+                                    "ON: new text and up to 11 recent turns are sent to Google after on-device pattern redaction. Redaction can miss sensitive details. Search/Maps tools may share query context when enabled."
+                                else
+                                    "OFF: messages stay on-device and use local rules. If enabled, new text and up to 11 recent turns are sent to Google after best-effort redaction; review before sharing.",
+                                color = SatarkDim,
+                                fontSize = 11.sp
+                            )
+                        }
+                        Switch(checked = enableCloudAnalysis, onCheckedChange = onToggleCloudAnalysis)
+                    }
+                }
+
                 // AI Capabilities Bar (High Thinking, Search Grounding, Maps Grounding, Fast Model)
                 Row(
                     modifier = Modifier
@@ -139,6 +165,7 @@ fun SanchalakChatScreen(
                 ) {
                     FilterChip(
                         selected = enableThinking,
+                        enabled = enableCloudAnalysis,
                         onClick = { onToggleThinking(!enableThinking) },
                         label = { Text("🧠 High Thinking (gemini-3.1-pro)", fontSize = 11.sp) },
                         colors = FilterChipDefaults.filterChipColors(
@@ -150,6 +177,7 @@ fun SanchalakChatScreen(
 
                     FilterChip(
                         selected = enableSearchGrounding,
+                        enabled = enableCloudAnalysis,
                         onClick = { onToggleSearchGrounding(!enableSearchGrounding) },
                         label = { Text("🌐 Search Grounding", fontSize = 11.sp) },
                         colors = FilterChipDefaults.filterChipColors(
@@ -161,6 +189,7 @@ fun SanchalakChatScreen(
 
                     FilterChip(
                         selected = enableMapsGrounding,
+                        enabled = enableCloudAnalysis,
                         onClick = { onToggleMapsGrounding(!enableMapsGrounding) },
                         label = { Text("📍 Maps Grounding", fontSize = 11.sp) },
                         colors = FilterChipDefaults.filterChipColors(
@@ -320,9 +349,10 @@ fun SanchalakChatScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Audio Mic button with gemini-3.5-transcribe
+                // Audio recording/transcription is not available in this build.
                 IconButton(
-                    onClick = onToggleRecordAudio,
+                    onClick = {},
+                    enabled = false,
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
@@ -331,7 +361,7 @@ fun SanchalakChatScreen(
                 ) {
                     Icon(
                         imageVector = if (isRecordingAudio) Icons.Default.Stop else Icons.Default.Mic,
-                        contentDescription = "Microphone Transcribe (gemini-3.5-transcribe)",
+                        contentDescription = "Voice input unavailable; audio is not recorded or uploaded",
                         tint = if (isRecordingAudio) Color.White else SatarkAccent
                     )
                 }
@@ -341,7 +371,7 @@ fun SanchalakChatScreen(
                     onValueChange = { inputText = it },
                     placeholder = {
                         Text(
-                            text = if (isRecordingAudio) "Recording voice audio..." else "Type, paste chat, or speak...",
+                            text = if (isRecordingAudio) "Voice input is unavailable" else "Type or paste a message...",
                             color = SatarkDim,
                             fontSize = 13.sp
                         )

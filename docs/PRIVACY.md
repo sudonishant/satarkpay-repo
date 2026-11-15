@@ -1,39 +1,21 @@
-# Privacy & Data Protection (DPDP-aligned)
+# Privacy notes for the current prototype
 
-## Data hum kya collect karte hain (device par)
+These notes describe the checked source code, not a privacy certification or legal-compliance claim. The Android app and static web demo have different behavior.
 
-| Data | Kis liye | Kitna din | Kahan |
-|---|---|---|---|
-| App-switch + chat dwell time | M1 matrix | 7 din (rolling) | device (Room) |
-| Payment screenshot ka **entity + hash** | M2 provenance | 7 din | device |
-| Bank/mandate notifications se **parsed fields** | M5 audit | 30 din | device |
-| User ke paste kiye text ka **masked** version + verdict | M4 history | 30 din (user clear kar sakta hai) | device |
-| Evidence pack | M7/R38 | user ke folder me, user delete kare | device / user ka share |
+## Android app
 
-## Kya server par jaata hai (agar user OTA/registry sync on kare)
+Most checks are initiated by the user and run locally. The app does not read SMS, WhatsApp, contacts, calls, or bank notifications as part of the reviewed flows. Camera scanning is user-started and parses the QR locally.
 
-- **Sirf:** verdict code, rule id, entity **hash** (naam/number/UPI nahi), aur anonymous counters (“kitne log ne R26 flag dekha”).
-- Kabhi nahi: raw chat, raw screenshot, PII, evidence files.
+The local Room database can retain check-history summaries and payee-ledger data on the device. New ledger entries default to unknown provenance. Some payee rows are synthetic demo data; a user's local “known” mark is not verification by a bank, payment provider, or government registry. The app does not establish that a payment occurred.
 
-## Kya hum **nahi** maangte
+Gemini cloud sharing is off by default. If the user turns it on, the current message and up to 11 recent user/model turns can be sent to Google's Gemini service. The app applies pattern-based redaction to each outbound turn, but redaction is best-effort and can miss sensitive text. Search or Maps grounding can also be requested when those options are enabled. Review the message and history before opting in.
 
-SMS (`READ_SMS`) · Contacts · Accessibility · `QUERY_ALL_PACKAGES` · Location · Microphone (voice output device ke TTS se, recording nahi).
+The audio-recording control is a no-op in the current source; audio is not recorded or uploaded. The Android evidence-export action is unavailable in this build: it does not generate a file, attach evidence, submit a report, contact a bank, or preserve chain of custody.
 
-## User ke controls (Settings → Privacy)
+## Web demo
 
-1. PII redaction ON/OFF (default ON).
-2. OCR opt-in (default OFF).
-3. Screenshot retention = 0 (default).
-4. “Mera data delete karo” — ek tap me local DB wipe.
-5. Evidence folder ka location + share log (kisko bheja, kab).
+The browser rules and sample ledger run in the page. The payee table is explicitly synthetic. Its handoff button is a simulation and cannot start a UPI transfer. The incident-note page makes a local draft; it does not submit it. Redaction is best-effort, so review the result before copying or downloading.
 
-## DPDP checklist
+## Practical cautions
 
-- [x] Purpose limitation (har data ka ek kaam, likha hua)
-- [x] Data minimisation (entity + hash, image nahi)
-- [x] Storage limitation (7/30 din ka rolling window)
-- [x] Consent notice simple Hinglish me, granular
-- [x] Erasure (one-tap wipe)
-- [x] No dark patterns (Cancel = Pay jitna bada button)
-- [ ] Grievance officer ka naam/email (production me add karna hai)
-- [ ] Audit log export (enterprise/PSP ke liye)
+Do not treat a heuristic score, a saved-contact mark, a QR parse, a file hash, or a generated draft as proof that a person, recipient, payment, or report is genuine. Use the relevant bank or official service through a contact method you independently obtain.

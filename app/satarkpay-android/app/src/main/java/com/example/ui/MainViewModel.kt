@@ -98,13 +98,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     // --- SafePay Pre-Payment Broker State ---
-    val safePayUpi = MutableStateFlow("cybercbi91@okhdfcbank")
-    val safePayName = MutableStateFlow("CBI Digital Cell")
-    val safePayAmount = MutableStateFlow(25000L)
-    val safePayChannel = MutableStateFlow(PaymentSourceChannel.WHATSAPP_UNSAVED)
+    val safePayUpi = MutableStateFlow("")
+    val safePayName = MutableStateFlow("")
+    val safePayAmount = MutableStateFlow(0L)
+    val safePayChannel = MutableStateFlow(PaymentSourceChannel.UNKNOWN_SMS)
+    val safePayQrWarning = MutableStateFlow<String?>(null)
+    val safePayHandoffStatus = MutableStateFlow("")
     // real call state from AudioManager (was hard-coded true); demo presets can still override it
     val safePayActiveCall = MutableStateFlow(CallStateProbe.read(application).inCall)
-    val safePaySnippet = MutableStateFlow("Urgent verification security deposit under CBI Mumbai. Do not disconnect call.")
+    val safePaySnippet = MutableStateFlow("")
     val safePayEvaluation = MutableStateFlow<AttackChainEvaluation?>(null)
 
     // --- THEHRO v3 (RAKSHAM PS 02): workflow engine + attention budget ---
@@ -127,12 +129,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var coolingJob: Job? = null
 
     // --- M2: Screenshot Radar State ---
-    val burstScreenshotsCount = MutableStateFlow(3)
-    val repeatPayeeCount = MutableStateFlow(3)
-    val recentPayeeUpi = MutableStateFlow("7349123456@ptaxis")
+    val burstScreenshotsCount = MutableStateFlow(0)
+    val repeatPayeeCount = MutableStateFlow(0)
+    val recentPayeeUpi = MutableStateFlow("")
 
     // --- M3: Domain Trust State ---
-    val domainInput = MutableStateFlow("qr-pay.top")
+    val domainInput = MutableStateFlow("")
     val domainAnalysisResult = MutableStateFlow<DomainAnalysisResult?>(null)
 
     // --- M4: Sanchalak Chat State ---
@@ -140,22 +142,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         listOf(
             ChatMessage(
                 sender = "model",
-                text = "SatarkPay AI Sanchalak chalu hai. Koi bhi suspicious SMS, chat, UPI handle ya screenshot ka text yahan paste karein ya mic se bol kar poochhein."
+                text = "On-device rule checks are available. Gemini cloud analysis is off until you explicitly enable it."
             )
         )
     )
     val isChatLoading = MutableStateFlow(false)
     val isAudioRecording = MutableStateFlow(false)
     val enableHighThinking = MutableStateFlow(false)
-    val enableSearchGrounding = MutableStateFlow(true)
+    val enableGeminiCloud = MutableStateFlow(false)
+    val enableSearchGrounding = MutableStateFlow(false)
     val enableMapsGrounding = MutableStateFlow(false)
     val selectedModel = MutableStateFlow("gemini-3.5-flash")
     val lastVerdict = MutableStateFlow<VerdictResult?>(null)
     val clientRedactionCount = MutableStateFlow(0)
 
     // --- M7 & R38: Emergency Golden Hour State ---
-    val goldenHourSeconds = MutableStateFlow(42L)
-    val isEmergencyClockRunning = MutableStateFlow(true)
+    val goldenHourSeconds = MutableStateFlow(0L)
+    val isEmergencyClockRunning = MutableStateFlow(false)
     private var emergencyClockJob: Job? = null
 
     val stepEmailSent = MutableStateFlow(false)
@@ -163,21 +166,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val stepStopPaymentDone = MutableStateFlow(false)
     val stepFamilyAlertSent = MutableStateFlow(false)
 
-    val activeReportAmount = MutableStateFlow(5000L)
-    val activeReportUpi = MutableStateFlow("7349123456@ptaxis")
-    val activeReportUtr = MutableStateFlow("UTR492817290123")
-    val activeReportTxn = MutableStateFlow("TXN8912301948")
-    val activeSuspectContact = MutableStateFlow("9876543210")
-    val activeComplaintNumber = MutableStateFlow("NCRP-2026-BH-89123")
+    val activeReportAmount = MutableStateFlow(0L)
+    val activeReportUpi = MutableStateFlow("")
+    val activeReportUtr = MutableStateFlow("")
+    val activeReportTxn = MutableStateFlow("")
+    val activeSuspectContact = MutableStateFlow("")
+    val activeComplaintNumber = MutableStateFlow("")
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 repository.seedInitialDataIfEmpty()
-                analyzeCurrentDomain("qr-pay.top")
-                withContext(Dispatchers.Main) {
-                    startEmergencyClock()
-                }
                 scanDeviceApps()
                 checkPayeeLedgerAndEvaluate()
             } catch (e: Exception) {
@@ -344,7 +343,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val redaction = RuleEngine.redactPII(trimmed)
         clientRedactionCount.value += redaction.itemsRedactedCount
 
-        // 2. Deterministic Local Rule Check + Bharat-BERT
+        // 2. Deterministic local rule screen; no trained classifier is used.
         val deterministicResult = RuleEngine.analyzeText(trimmed)
         if (deterministicResult.isConversationalGreeting) {
             lastVerdict.value = null // Clear any prior scam popup card on greetings!
@@ -358,7 +357,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             repository.insertHistory(
                 CheckHistoryEntity(
                     checkType = "SANCHALAK",
-                    summary = trimmed.take(50),
+                    summary = redaction.redactedText.take(50),
                     verdictBucket = deterministicResult.bucket.name,
                     details = deterministicResult.matchedRuleTitle
                 )
@@ -367,12 +366,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         // Add user message to conversation list
         val displayUserText = if (maskPiiOn.value) redaction.redactedText else trimmed
-        val currentList = chatMessages.value.toMutableList()
+        val previousMessages = chatMessages.value
+        val currentList = previousMessages.toMutableList()
         currentList.add(ChatMessage(sender = "user", text = displayUserText))
         chatMessages.value = currentList
 
-        // 3. Elevate with Gemini for conversational AI explanation
+        // 3. Cloud analysis runs only after an explicit, in-memory opt-in.
         viewModelScope.launch {
+            if (!enableGeminiCloud.value) {
+                val reply = if (deterministicResult.isConversationalGreeting) {
+                    "On-device rule check only; Gemini cloud analysis is off. Paste a message or recipient details to screen for known patterns. This is not verification or a safety guarantee."
+                } else {
+                    "On-device rule check only; Gemini cloud analysis is off.\n\n" +
+                        "Screening: ${deterministicResult.bucket.name}\n" +
+                        "Rule: ${deterministicResult.matchedRuleTitle}\n\n" +
+                        "• ${deterministicResult.reasons.joinToString("\n• ")}\n\n" +
+                        "Do not: ${deterministicResult.matKaro}\n\n" +
+                        "Next steps:\n• ${deterministicResult.karo.joinToString("\n• ")}\n\n" +
+                        "This check cannot verify a sender, recipient, transaction, or report."
+                }
+                chatMessages.value = chatMessages.value + ChatMessage(sender = "model", text = reply)
+                return@launch
+            }
+
             isChatLoading.value = true
 
             val modelToUse = when {
@@ -382,8 +398,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             val result = GeminiService.sendChatMessage(
-                history = chatMessages.value,
+                history = previousMessages,
                 userMessage = displayUserText,
+                explicitConsent = enableGeminiCloud.value,
                 modelName = modelToUse,
                 enableHighThinking = enableHighThinking.value,
                 useGoogleSearch = enableSearchGrounding.value,
@@ -391,41 +408,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
 
             isChatLoading.value = false
-            result.onSuccess { modelMsg ->
-                val updated = chatMessages.value.toMutableList()
-                updated.add(modelMsg)
-                chatMessages.value = updated
-            }.onFailure { err ->
-                // Offline fallback structured reply
-                val fallbackMsg = if (deterministicResult.isConversationalGreeting) {
-                    ChatMessage(
-                        sender = "model",
-                        text = "Namaste! Main SatarkPay AI Sanchalak hoon — aapka personal cyber-defense & anti-fraud advisor.\n\nAap mujhse kisi bhi sandeh-janak message, suspicious WhatsApp offer, UPI link, fake customer care call, ya loan app dhamki ke baare mein poochh sakte hain. Main turant Bharat-BERT aur 35+ threat patterns se verify karke batata hoon.\n\nAapke saath kya sandeh hua hai?"
-                    )
-                } else {
-                    ChatMessage(
-                        sender = "model",
-                        text = """
-                            【Bharat-BERT & Threat Engine Verdict: ${deterministicResult.bucket.name}】
-                            Rule: ${deterministicResult.matchedRuleTitle}
-                            ${if (deterministicResult.bertScamProbability > 0.05f) "🧠 Bharat-BERT Confidence: ${(deterministicResult.bertScamProbability * 100).toInt()}%" else ""}
-                            
-                            • ${deterministicResult.reasons.joinToString("\n• ")}
-                            
-                            ⛔ MAT KARO: ${deterministicResult.matKaro}
-                            
-                            ✅ KARO:
-                            • ${deterministicResult.karo.joinToString("\n• ")}
-                            
-                            [Citation: ${deterministicResult.citation}]
-                            ${if (!GeminiService.hasValidApiKey()) "(Offline Bharat-BERT engine active — Add Gemini API key in Secrets panel for dynamic AI insights)" else "(Network offline, using on-device threat library)"}
-                        """.trimIndent()
-                    )
-                }
-                val updated = chatMessages.value.toMutableList()
-                updated.add(fallbackMsg)
-                chatMessages.value = updated
-            }
+            val response = result.getOrNull() ?: ChatMessage(
+                sender = "model",
+                text = "Gemini did not return a response. The on-device rule screen remains available; this is not a verification result."
+            )
+            chatMessages.value = chatMessages.value + response
         }
     }
 
@@ -521,6 +508,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // --- SafePay Pre-Payment Broker Actions ---
     fun setSafePayUpi(upi: String) {
         safePayUpi.value = upi.trim()
+        safePayQrWarning.value = null
+        safePayHandoffStatus.value = ""
         checkPayeeLedgerAndEvaluate()
     }
 
@@ -552,11 +541,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun checkPayeeLedgerAndEvaluate() {
         viewModelScope.launch {
             val clean = safePayUpi.value.lowercase().trim()
-            val payee = repository.getPayee(clean)
+            val payee = if (clean.isNotBlank()) repository.getPayee(clean) else null
             if (payee != null) {
-                safePayIsFirstTime.value = payee.paymentCount <= 0
-                safePayTxnCount.value = payee.paymentCount
-                safePayTrusted.value = payee.isTrustVerified
+                val providerConfirmed = payee.provenance == DataProvenance.PROVIDER_CONFIRMED && payee.paymentCount > 0
+                safePayIsFirstTime.value = !providerConfirmed
+                safePayTxnCount.value = if (providerConfirmed) payee.paymentCount else 0
+                safePayTrusted.value = payee.isUserMarkedKnown
                 if (safePayName.value.isBlank() && payee.payeeName.isNotBlank()) {
                     safePayName.value = payee.payeeName
                 }
@@ -577,7 +567,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             amount = safePayAmount.value,
             isFirstTimePayee = safePayIsFirstTime.value,
             knownPayeeTxnCount = safePayTxnCount.value,
-            isTrustVerified = safePayTrusted.value,
+            isUserMarkedKnown = safePayTrusted.value,
             sourceChannel = safePayChannel.value,
             isActiveCall = safePayActiveCall.value,
             chatTextSnippet = safePaySnippet.value,
@@ -591,12 +581,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         thehroDecision.value = thehro.decide(
             PaymentSession(
                 callActive = safePayActiveCall.value || probe.inCall,
-                callerInContacts = safePayChannel.value == PaymentSourceChannel.SAVED_CONTACT ||
-                    safePayChannel.value == PaymentSourceChannel.DIRECT_SHOP_QR,
+                callerInContacts = safePayChannel.value == PaymentSourceChannel.SAVED_CONTACT,
                 callVideoOrVoip = probe.voipOrVideo,
                 screenShare = hasRat,
                 payeeNew = safePayIsFirstTime.value,
-                payeeSaved = safePayTrusted.value || safePayTxnCount.value >= 3,
+                payeeSaved = safePayTxnCount.value >= 3,
                 amount = safePayAmount.value.toDouble(),
                 baselineP95 = 5000.0, // TODO finale: user's own p95 from the local payee ledger
             ),
@@ -622,49 +611,54 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onQrScannedResult(parsed: com.example.util.ParsedUpiData) {
-        if (parsed.upiId.isNotBlank()) {
-            safePayUpi.value = parsed.upiId
+        safePayHandoffStatus.value = ""
+        if (!parsed.isValidUpi || parsed.upiId.isBlank()) {
+            safePayQrWarning.value = parsed.errorMessage ?: "QR did not contain a valid UPI recipient; no details were imported."
+            navigateTo(SatarkScreen.SAFEPAY)
+            return
         }
+        safePayUpi.value = parsed.upiId
         if (parsed.payeeName.isNotBlank()) {
             safePayName.value = parsed.payeeName
         }
         if (parsed.amount != null && parsed.amount > 0) {
             safePayAmount.value = parsed.amount
         }
-        safePayChannel.value = PaymentSourceChannel.DIRECT_SHOP_QR
+        safePayChannel.value = PaymentSourceChannel.UNVERIFIED_QR
+        safePayQrWarning.value = "QR contents are unverified. Match the recipient name and amount in your UPI app before approving."
         checkPayeeLedgerAndEvaluate()
         navigateTo(SatarkScreen.SAFEPAY)
     }
 
-    fun markCurrentPayeeTrusted() {
+    fun markCurrentPayeeKnownLocally() {
         viewModelScope.launch {
-            repository.setPayeeTrustStatus(safePayUpi.value.lowercase().trim(), true)
+            repository.markPayeeKnownLocally(safePayUpi.value, safePayName.value)
             safePayTrusted.value = true
             evaluateSafePay()
-            speakText("इस खाते को सत्यापित सूची में जोड़ दिया गया है।")
+            speakText("यह केवल इस डिवाइस पर ज्ञात के रूप में चिह्नित है; पहचान या भुगतान सत्यापित नहीं है।")
         }
     }
 
     fun executeSafePayment(context: android.content.Context) {
         val eval = safePayEvaluation.value
         if (eval?.blockPayment == true) {
-            speakText("चेतावनी! सुरक्षा खतरे के कारण यह भुगतान रोका गया है। कृपया पहले सुरक्षा निर्देशों का पालन करें।")
+            safePayHandoffStatus.value = "SatarkPay blocked this UPI handoff based on its local risk check. No payment was initiated."
+            return
+        }
+        if (!com.example.util.UpiQrParser.isValidVpa(safePayUpi.value) || safePayAmount.value <= 0L) {
+            safePayHandoffStatus.value = "Enter a valid recipient VPA and a positive whole-rupee amount."
             return
         }
 
-        viewModelScope.launch {
-            repository.recordSuccessfulPayment(
-                upiId = safePayUpi.value.lowercase().trim(),
-                name = safePayName.value,
-                amount = safePayAmount.value,
-                riskVerdict = eval?.riskTier?.name ?: "SAFE"
-            )
-            checkPayeeLedgerAndEvaluate()
-        }
-
         try {
-            val encodedName = android.net.Uri.encode(safePayName.value)
-            val upiUri = android.net.Uri.parse("upi://pay?pa=${safePayUpi.value}&pn=$encodedName&am=${safePayAmount.value}&cu=INR")
+            val upiUri = android.net.Uri.Builder()
+                .scheme("upi")
+                .authority("pay")
+                .appendQueryParameter("pa", safePayUpi.value.trim())
+                .apply { if (safePayName.value.isNotBlank()) appendQueryParameter("pn", safePayName.value) }
+                .appendQueryParameter("am", safePayAmount.value.toString())
+                .appendQueryParameter("cu", "INR")
+                .build()
             val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, upiUri).apply {
                 flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
             }
@@ -672,9 +666,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
             }
             context.startActivity(chooser)
-            speakText("पेमेंट ऐप खोला जा रहा है। सावधानी बरतें।")
-        } catch (e: Exception) {
-            speakText("फोन में कोई UPI पेमेंट ऐप नहीं मिला। विवरण जांचें।")
+            safePayHandoffStatus.value = "UPI chooser opened. SatarkPay cannot tell whether you paid or whether it succeeded; check your UPI/bank app."
+        } catch (_: Exception) {
+            safePayHandoffStatus.value = "SatarkPay could not open the UPI chooser. No payment status is available."
         }
     }
 

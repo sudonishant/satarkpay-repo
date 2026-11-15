@@ -8,23 +8,22 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/app.css">
-<title>Evidence pack</title>
+<title>Incident-note draft</title>
 </head>
 <body>
 
-<h1>Evidence pack</h1>
+<h1>Incident-note draft</h1>
 <p class="lede">
-  Filing is where most people stall. They know something happened, but they
-  cannot say it in the order a portal asks for it, and they are afraid of
-  pasting their account number into a form. This page produces the record —
-  structured, in plain English, and masked.
+  Use this page to organize your recollection into an editable note. Redaction
+  is best-effort, may miss sensitive details, and may hide information you need
+  to provide later. Review the entire draft before copying or downloading it.
 </p>
 
 <div class="note warn" style="margin-top:20px">
   <b>Read this before you use it.</b> This is not a police complaint and it is
   not legal evidence by itself. It is a structured note of what you saw, in your
-  own words. When you file, attach your bank statement and the original message
-  from your own phone — those are the documents that count.
+  own words. This page does not file, send, authenticate, or preserve evidence
+  for you. Follow current instructions from your bank or the official portal.
 </div>
 
 <div class="cols two" style="margin-top:20px; align-items:start">
@@ -65,20 +64,20 @@
     </div>
 
     <div class="row" style="margin-top:18px">
-      <button class="btn primary" id="build">Build the record</button>
+      <button class="btn primary" id="build">Build the draft</button>
       <button class="btn ghost" id="reset">Clear</button>
     </div>
   </div>
 
   <div id="out">
     <div class="card pad">
-      <h3>The record appears here</h3>
+      <h3>The draft appears here</h3>
       <p class="small muted" style="margin:0">
-        Nothing is sent anywhere. The text is assembled in this page, masked,
-        and shown to you before you copy it.
+        This page does not submit the draft. Text is assembled here with
+        best-effort masking; review it before copying or downloading it.
       </p>
       <hr class="rule" style="margin:16px 0">
-      <div class="lbl small faint" style="margin-bottom:8px">Masking applied to every field</div>
+      <div class="lbl small faint" style="margin-bottom:8px">Best-effort redaction checks (not guaranteed)</div>
       <div class="chips">
         <span class="chip">account numbers</span>
         <span class="chip">card numbers</span>
@@ -87,9 +86,9 @@
         <span class="chip">OTP and PIN digits</span>
       </div>
       <p class="small faint" style="margin:14px 0 0">
-        Masking keeps the first few characters so the record is still readable
-        and still identifiable to you — enough for an officer to match against
-        your statement, not enough to be reused by someone else.
+        Redaction may miss identifiers or remove information needed for a report.
+        This draft is not verified for accuracy, completeness, legal sufficiency,
+        or evidence authenticity.
       </p>
     </div>
   </div>
@@ -129,16 +128,15 @@
       '<span>' + SP.esc(a) + '</span></label>';
   }).join('');
 
-  /* Tell the user, before they start typing, that their last check is
-     already on board — otherwise they retype a verdict the app already has. */
+  /* Show the last local screening; it is not a payment or official record. */
   var last = SP.session.get('lastPayment', null);
   if (last && last.hits && last.hits.length) {
     var bar = document.createElement('div');
     bar.className = 'note ok';
     bar.style.marginTop = '16px';
-    bar.innerHTML = '<b>Your last payment check is included automatically.</b> ' +
+    bar.innerHTML = '<b>Your last local screening is included automatically.</b> ' +
       last.tier + ', ' + last.score + ' points from ' + last.hits.length + ' signal' +
-      (last.hits.length === 1 ? '' : 's') + ' — it will be written into the record without you re-entering it.' +
+      (last.hits.length === 1 ? '' : 's') + ' — this is a rule-based screen, not a verified payment outcome.' +
       ' <a href="payment.html">Run another check</a>.';
     SP.$('#out').parentNode.parentNode.insertBefore(bar, SP.$('#out').parentNode.parentNode.querySelector('.cols.two'));
   }
@@ -153,9 +151,7 @@
     var acts = SP.$$('#acts input:checked').map(function (c) { return ACTIONS[+c.getAttribute('data-a')]; });
     var amt = SP.$('#a').value.replace(/[^\d.]/g, '');
 
-    /* If a payment was checked earlier in this session, carry that verdict
-       into the record. It is the only part of this page the user does not
-       have to retype, and it is the part an officer reads first. */
+    /* Carry the local screening into the draft; do not represent it as a payment result. */
     var last = SP.session.get('lastPayment', null);
     var assessment = null;
     if (last && last.hits && last.hits.length) {
@@ -182,21 +178,20 @@
     SP.$('#out').innerHTML =
       '<div class="card pad">' +
         '<div class="row" style="justify-content:space-between; margin-bottom:12px">' +
-          '<div><h3 style="margin:0">The record, ready to paste</h3>' +
+          '<div><h3 style="margin:0">Draft note — review before use</h3>' +
           '<div class="small faint" style="margin-top:3px">' + text.split('\n').length + ' lines · ' +
           masked + ' identifier' + (masked === 1 ? '' : 's') + ' masked · generated on this device</div></div>' +
-          '<span class="badge b-live">redacted</span>' +
+          '<span class="badge b-demo">best-effort masked</span>' +
         '</div>' +
         '<pre id="rec" class="scroll"></pre>' +
         '<div class="row" style="margin-top:14px">' +
-          '<button class="btn primary sm" id="copy">Copy for cybercrime.gov.in</button>' +
+          '<button class="btn primary sm" id="copy">Copy draft</button>' +
           '<button class="btn sm" id="dl">Download as .txt</button>' +
         '</div>' +
         '<div class="note" style="margin-top:14px">' +
-          'Paste this into the complaint description field. Attach your bank statement and the ' +
-          'original message from your phone. If an officer asks for the full account number, give it ' +
-          'to them directly — the masking here exists to protect the record while it travels, not to ' +
-          'hide it from the investigation.' +
+          'This draft is not submitted to a portal or bank. If you choose to report, use the official ' +
+          'service, check its current instructions, verify every detail, and provide originals or ' +
+          'unmasked information only through a channel you independently confirmed.' +
         '</div>' +
       '</div>';
 
@@ -205,7 +200,7 @@
     SP.$('#copy').addEventListener('click', function () {
       navigator.clipboard.writeText(text).then(function () {
         SP.$('#copy').textContent = 'Copied';
-        setTimeout(function () { SP.$('#copy').textContent = 'Copy for cybercrime.gov.in'; }, 1800);
+        setTimeout(function () { SP.$('#copy').textContent = 'Copy draft'; }, 1800);
       }).catch(function () {
         var r = document.createRange();
         r.selectNodeContents(SP.$('#rec'));

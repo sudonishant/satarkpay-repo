@@ -57,6 +57,8 @@ fun SafePayScreen(
     onSpeakText: (String) -> Unit,
     onScanQr: () -> Unit = {},
     onBack: () -> Unit,
+    qrWarning: String? = null,
+    handoffStatus: String? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -106,7 +108,7 @@ fun SafePayScreen(
                 color = SatarkOkAlpha
             ) {
                 Text(
-                    text = "ON-DEVICE SANDBOX",
+                    text = "LOCAL RISK SCREEN · NO PAYMENT SENT",
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
                     color = SatarkOk,
@@ -157,7 +159,7 @@ fun SafePayScreen(
                 }
             )
             PresetChip(
-                label = "🛒 Local Grocery (Safe)",
+                label = "🛒 Sample Grocery (low signals)",
                 isSelected = upiId.contains("kirana", ignoreCase = true),
                 onClick = {
                     onLoadPreset(
@@ -212,8 +214,8 @@ fun SafePayScreen(
                     OutlinedTextField(
                         value = payeeName,
                         onValueChange = onNameChange,
-                        label = { Text("Account Holder Name") },
-                        placeholder = { Text("Optional name") },
+                    label = { Text("Payee name (as shown)") },
+                    placeholder = { Text("Optional; not verified") },
                         modifier = Modifier.weight(1.3f).testTag("safepay_name_input"),
                         shape = RoundedCornerShape(12.dp)
                     )
@@ -270,29 +272,29 @@ fun SafePayScreen(
                     }
                     Column {
                         Text(
-                            text = if (isFirstTimePayee) "⚠️ FIRST-TIME BENEFICIARY" else "🟢 VERIFIED BENFICIARY",
+                            text = if (isFirstTimePayee) "⚠️ NO PROVIDER-CONFIRMED HISTORY" else "PRIOR PROVIDER RECORD",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = if (isFirstTimePayee) SatarkWarn else SatarkOk
                         )
                         Text(
                             text = if (isFirstTimePayee)
-                                "Zero past transactions recorded with this UPI ID."
+                                "Local samples and user marks do not confirm completed payments or recipient identity."
                             else
-                                "$txnCount previous successful payments recorded in local ledger.",
+                                "$txnCount provider-confirmed past payments.",
                             style = MaterialTheme.typography.bodySmall,
                             color = SatarkInk
                         )
                     }
                 }
 
-                if (isFirstTimePayee) {
+                if (isFirstTimePayee && !isTrusted) {
                     OutlinedButton(
                         onClick = onMarkTrusted,
                         shape = RoundedCornerShape(8.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                     ) {
-                        Text("Save as Known", color = SatarkAccent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text("Mark known locally", color = SatarkAccent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                     }
                 }
             }
@@ -338,13 +340,13 @@ fun SafePayScreen(
                             )
                             Column {
                                 Text(
-                                    text = if (isActiveCall) "Ongoing Voice / Video Call Active" else "No Active Call",
+                                    text = if (isActiveCall) "User-reported call context" else "No call reported by you",
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isActiveCall) SatarkDanger else SatarkInk
                                 )
                                 Text(
-                                    text = if (isActiveCall) "Digital Arrest coercion indicator triggered" else "Normal background state",
+                                    text = "Selected here only; SatarkPay does not monitor calls",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = SatarkDim
                                 )
@@ -359,7 +361,7 @@ fun SafePayScreen(
                 }
 
                 // Channel Selector
-                Text("Payment Request Origin / Channel:", style = MaterialTheme.typography.bodySmall, color = SatarkDim)
+                Text("Request channel (self-reported):", style = MaterialTheme.typography.bodySmall, color = SatarkDim)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -428,10 +430,10 @@ fun SafePayScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = when (eval.riskTier) {
-                                    AttackChainRiskTier.CRITICAL_BLOCKED -> "🔴 CRITICAL THREAT DETECTED"
-                                    AttackChainRiskTier.HIGH_RISK -> "🟠 HIGH SCAM RISK"
-                                    AttackChainRiskTier.CAUTION -> "🟡 VERIFICATION REQUIRED"
-                                    AttackChainRiskTier.LOW_SAFE -> "🟢 SAFE BENEFICIARY"
+                                    AttackChainRiskTier.CRITICAL_BLOCKED -> "🔴 CRITICAL · HANDOFF WITHHELD"
+                                    AttackChainRiskTier.HIGH_RISK -> "🟠 HIGH · LOCAL RISK PATTERN"
+                                    AttackChainRiskTier.CAUTION -> "🟡 CAUTION · CHECK DETAILS"
+                                    AttackChainRiskTier.LOW_SAFE -> "NO LISTED RISK SIGNALS"
                                 },
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.ExtraBold,
@@ -446,7 +448,7 @@ fun SafePayScreen(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
-                                    text = "${eval.score}%",
+                                    text = "${eval.score}/100",
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp
@@ -460,6 +462,16 @@ fun SafePayScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = SatarkInk
                     )
+
+                    qrWarning?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = SatarkWarn) }
+                    Text(
+                        text = "Rule-based risk score only; not a probability or recipient/payment verification.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SatarkDim
+                    )
+                    handoffStatus?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = SatarkAccent)
+                    }
 
                     // Audio Readout Button
                     Surface(
@@ -495,7 +507,7 @@ fun SafePayScreen(
                                 Icon(Icons.Default.CallEnd, contentDescription = null, tint = Color.White)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    "Disconnect Call & Report to 1930 Cyber Cell",
+                                    "Open local incident checklist",
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp
@@ -518,7 +530,7 @@ fun SafePayScreen(
                                     modifier = Modifier.weight(1f).height(48.dp),
                                     shape = RoundedCornerShape(12.dp)
                                 ) {
-                                    Text("Report Scam", color = SatarkDanger, fontWeight = FontWeight.Bold)
+                                    Text("Open response checklist", color = SatarkDanger, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -531,14 +543,14 @@ fun SafePayScreen(
                                     shape = RoundedCornerShape(12.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = SatarkWarn)
                                 ) {
-                                    Text("Verified • Pay ₹$amount", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Text("Open UPI chooser • ₹$amount", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 }
                                 OutlinedButton(
                                     onClick = onMarkTrusted,
                                     modifier = Modifier.weight(1f).height(48.dp),
                                     shape = RoundedCornerShape(12.dp)
                                 ) {
-                                    Text("Trust", color = SatarkAccent, fontWeight = FontWeight.Bold)
+                                    Text("Mark known locally", color = SatarkAccent, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -553,7 +565,7 @@ fun SafePayScreen(
                                 Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.White)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    "Proceed to UPI App (Pay ₹$amount)",
+                                    "Open UPI chooser (₹$amount)",
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp

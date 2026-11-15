@@ -127,6 +127,7 @@ LOGIC = r"""
   // ---- ledger ----------------------------------------------------------
   const L = SP.ledgerStats(SP.SAMPLE_LEDGER);
   t('ledger returns one row per payment', L.rows.length === 5, L.rows.length);
+  t('every demo ledger row has synthetic provenance', L.rows.every(r => r.provenance === 'DEMO_SYNTHETIC'));
   t('ledger finds first-time payees', L.newPayees === 2, L.newPayees);
   t('ledger flags something', L.flagged >= 2, L.flagged);
   t('fingerprint is 8 hex characters', /^[0-9a-f]{8}$/.test(L.rows[0].fp), L.rows[0].fp);
@@ -149,13 +150,15 @@ LOGIC = r"""
   const ev = SP.evidence({ whenText: '04 Oct 2026, 10:20', payee: 'sbi.help.desk@okaxis',
     amount: 24999, message: SP.SAMPLES[0].t, assessment: asmt,
     actions: ['I did not pay'], notes: 'Caller said transfer to 123456789012 quickly.' });
-  t('evidence record has a header', ev.indexOf('SATARKPAY INCIDENT RECORD') === 0);
+  t('evidence draft has a header', ev.indexOf('SATARKPAY INCIDENT-NOTE DRAFT') === 0);
   t('evidence masks the account in the notes', ev.indexOf('123456789012') < 0, 'account leaked');
   t('evidence masks the payee handle', ev.indexOf('sbi.help.desk@okaxis') < 0, 'handle leaked');
   t('evidence names 1930', ev.indexOf('1930') > -1);
   t('evidence names cybercrime.gov.in', ev.indexOf('cybercrime.gov.in') > -1);
   t('evidence states what it is not', ev.indexOf('not a police complaint') > -1);
-  t('evidence includes the risk assessment', ev.indexOf('RISK ASSESSMENT') > -1);
+  t('evidence labels the screen as a local heuristic, not verification', ev.indexOf('LOCAL HEURISTIC SCREEN (NOT VERIFICATION)') > -1);
+  t('evidence says it was not submitted', ev.indexOf('not submitted to a portal or bank') > -1);
+  t('evidence says heuristic points are not probability', ev.indexOf('not a probability') > -1);
   t('evidence lists the actions taken', ev.indexOf('I did not pay') > -1);
   t('evidence KEEPS the scam link (it is the evidence)', ev.indexOf('sbi-kyc-update.online') > -1, 'link dropped');
   t('evidence assessment tier is written in', ev.indexOf('Tier: CRITICAL') > -1, ev.split('\n').slice(6,10).join(' | '));
@@ -223,11 +226,18 @@ def main():
         page.wait_for_timeout(300)
         tier2 = page.locator('.verdict .tier').first.inner_text()
         ok(tier2 == 'CAUTION', 'one signal gives CAUTION', tier2)
-        ok(page.locator('#pay').count() == 1, 'pay button exists below CRITICAL')
+        ok(page.locator('#pay').count() == 1, 'handoff simulation button exists below CRITICAL')
         ok('disabled' in (page.locator('#pay').get_attribute('disabled') is not None and 'disabled' or ''), 'pay is disabled during cooling off')
         page.wait_for_timeout(1400)
-        ok('Pay in' in page.locator('#pay').inner_text() or 'Pay' in page.locator('#pay').inner_text(),
+        ok('Simulate UPI handoff in' in page.locator('#pay').inner_text(),
            'countdown is running', page.locator('#pay').inner_text())
+
+        page.click('#clear')
+        page.click('#run')
+        page.wait_for_timeout(200)
+        ok(page.locator('#pay').inner_text() == 'Simulate UPI handoff', 'zero-signal button is explicitly a simulation')
+        page.click('#pay')
+        ok('no payment was made' in page.locator('#gate').inner_text().lower(), 'handoff click cannot claim payment success')
 
         page.goto(base + 'check.html', wait_until='load')
         page.click('#samples .chip >> nth=0')
@@ -274,11 +284,12 @@ def main():
         page.click('#build')
         page.wait_for_timeout(300)
         rec = page.locator('#rec').inner_text()
-        ok(rec.startswith('SATARKPAY INCIDENT RECORD'), 'record generated', rec[:40])
+        ok(rec.startswith('SATARKPAY INCIDENT-NOTE DRAFT'), 'draft generated', rec[:45])
         ok('sbi.help.desk@okaxis' not in rec, 'record masks the payee handle')
         ok('1234567890123' not in rec, 'record masks the account number')
         ok('sbi-kyc-update.online' in rec, 'record keeps the link for the investigator')
         ok('1930' in rec, 'record names 1930')
+        ok('not submitted to a portal or bank' in rec, 'draft says it was not submitted')
 
         # ---- offline ----
         print('\n== offline ==')

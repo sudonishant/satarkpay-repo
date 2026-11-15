@@ -3,6 +3,13 @@ package com.example.data.model
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
+object DataProvenance {
+    const val DEMO_SYNTHETIC = "DEMO_SYNTHETIC"
+    const val USER_ENTERED = "USER_ENTERED"
+    const val UNKNOWN_LEGACY = "UNKNOWN_LEGACY"
+    const val PROVIDER_CONFIRMED = "PROVIDER_CONFIRMED" // No current code path writes this.
+}
+
 @Entity(tableName = "scam_reports")
 data class ScamReportEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -76,10 +83,11 @@ data class PayeeLedgerEntity(
     val payeeName: String = "",
     val firstSeenTimestamp: Long = System.currentTimeMillis(),
     val lastSeenTimestamp: Long = System.currentTimeMillis(),
-    val paymentCount: Int = 1,
+    val paymentCount: Int = 0,
     val totalAmountPaid: Long = 0L,
     val isContactSaved: Boolean = false,
-    val isTrustVerified: Boolean = false,
-    val lastRiskVerdict: String = "SAFE",
-    val notes: String = ""
+    @androidx.room.ColumnInfo(name = "isTrustVerified") val isUserMarkedKnown: Boolean = false,
+    val lastRiskVerdict: String = "UNKNOWN",
+    val notes: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "'UNKNOWN_LEGACY'") val provenance: String = DataProvenance.UNKNOWN_LEGACY
 )

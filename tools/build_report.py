@@ -2,8 +2,8 @@
 """
 SatarkPay · Auto-Report builder (rule R24/R25)
 Input:  OCR output + crop manifest + case_facts.json
-Output: entities.json · annexure_index.csv · complaint_ncrp.md (EN+HI) ·
-        complaint_email.html · complaint_email.eml (ready-to-send, crops attached) · evidence_summary.md
+Output: entities.json · annexure_index.csv · complaint_ncrp.md (EN+HI draft) ·
+        complaint_email.html · complaint_email.eml (draft for review; crops attached) · evidence_summary.md
 
 Email bhejne ke liye (optional):  SMTP_USER=... SMTP_PASS=... python3 build_report.py --send
 (bina --send ke sirf .eml file banti hai — aap usse Gmail me open karke bhej sakte ho.)
@@ -68,7 +68,7 @@ def annexure_rows():
         stem = f.stem
         src = RAW / f.name
         rows.append({'sl': i, 'evidence_id': f'A{i:02d}', 'file': f.name,
-                     'sha256_crop': sha256(f)[:32], 'sha256_original': sha256(src)[:32] if src.exists() else '',
+                     'sha256_crop': sha256(f), 'sha256_original': sha256(src) if src.exists() else '',
                      'size_kb': round(f.stat().st_size / 1024), 'notes': ''})
     return rows
 
@@ -80,9 +80,9 @@ def facts():
 def complaint_md(f, ents, rows):
     L = []
     A = L.append
-    A(f"# CYBER CRIME / UPI FRAUD COMPLAINT\n")
+    A(f"# DRAFT — CYBER CRIME / UPI FRAUD COMPLAINT\n")
     A(f"**Case ID (internal):** {f['case_id']}  |  **Date:** 02 Oct 2026  |  **District:** {f['victim']['district']}, {f['victim']['state']}\n")
-    A("> Ye text NCRP portal (cybercrime.gov.in) ke 'Report Cyber Financial Fraud' form me copy-paste karne ke liye hai.\n")
+    A("> For user review only. This script does not file or send a complaint, authenticate evidence, or verify the facts. Check the official service instructions before using this draft.\n")
     A("## 1 · Complaint (English)\n")
     A("I wish to report a series of online financial frauds committed against me through UPI, WhatsApp and phishing SMS. "
       "I have preserved all evidence as screenshots on my device and I am attaching cropped copies with this complaint.\n")
@@ -114,8 +114,8 @@ def complaint_md(f, ents, rows):
     A("\n**Suspect phone numbers:** screenshots me partially masked hain (+91 9XXXXX). "
       "Full numbers complainant ke phone me hain aur NCRP form me diye jayenge.\n")
     A("## 2 · Evidence\n")
-    A(f"- {len(rows)} cropped screenshots, each with SHA-256 hash in the annexure (chain of custody).")
-    A("- Originals unedited device par preserved hain; annexure me original file ke hashes bhi hain.\n")
+    A(f"- {len(rows)} cropped screenshots with full SHA-256 fingerprints calculated from files currently available to this script.")
+    A("- Hashes can help detect later byte changes; they do not prove origin, creation time, authenticity, or chain of custody. This script does not verify preservation on the source device.\n")
     A("## 3 · Relief sought\n")
     A("- Freeze/trace the beneficiary accounts & UPI IDs and recover the transferred amount under CFCFRMS.")
     A("- Action against the accused under relevant provisions (BNS / IT Act 66C-66D).")
@@ -151,8 +151,8 @@ def complaint_email_html(f, ents, rows):
         thumb = f'<p><img src="cid:sheet" style="max-width:100%;border-radius:10px" alt="evidence sheet"></p>'
     return f"""<html><body style="font-family:system-ui,Segoe UI,Roboto,sans-serif;background:#0b0f19;color:#e8eef9;padding:18px">
 <div style="max-width:760px;margin:auto;background:#111a2c;border:1px solid #22304c;border-radius:14px;padding:20px">
-<h2 style="margin:0 0 6px">Cyber fraud complaint — {esc(f['case_id'])}</h2>
-<p style="color:#93a4c2;margin:0 0 14px">Patna, Bihar · 02 Oct 2026 · UPI / WhatsApp / phishing fraud · evidence: {len(rows)} cropped screenshots (hashes annexure me)</p>
+<h2 style="margin:0 0 6px">DRAFT — Cyber fraud complaint — {esc(f['case_id'])}</h2>
+<p style="color:#93a4c2;margin:0 0 14px">For review only · not filed or authenticated · {len(rows)} cropped screenshots with file fingerprints (not chain of custody)</p>
 <p>Respected Sir/Madam,<br>
 I am reporting online financial fraud committed against me. Amount actually transferred (with evidence):
 <b>₹{f['visible_loss_total']:,}</b>. Further amounts demanded: <b>≈₹{f['demanded_total_approx']:,}</b>. Please register the complaint
@@ -172,8 +172,8 @@ and initiate CFCFRMS freeze/trace on the beneficiary accounts and UPI IDs.</p>
 <li>Suspect numbers: screenshots me masked (+91 9XXXXX) — full numbers NCRP form me.</li>
 </ul>
 {thumb}
-<p style="color:#93a4c2;font-size:12.5px">Attachments: most-probative cropped screenshots (poora set evidence_bundle.zip me) + evidence sheet.
-Originals ke SHA-256 hashes annexure_index.csv me hain. Koi bhi file badalne par hash match nahi hoga.</p>
+<p style="color:#93a4c2;font-size:12.5px">Draft email only; it has not been sent. Attachments included depend on files available at generation time.
+SHA-256 values in annexure_index.csv are fingerprints of current files only. They do not establish source, authenticity, custody, or completeness.</p>
 <p>Regards,<br>— Complainant ({esc(f['victim']['name_note'])}), {esc(f['victim']['district'])}, {esc(f['victim']['state'])}<br>
 Helpline reference: 1930 · NCRP acknowledgement: ______</p>
 </div></body></html>"""
@@ -227,7 +227,7 @@ def main():
     (CASE / 'complaint_email.eml').write_bytes(msg.as_bytes())
 
     print(f"✓ entities.json  → UPI: {ents['upi_ids']} | txn: {ents['txn_ids']} | utr: {ents['utrs']} | shortlinks: {ents['shortlinks']}")
-    print(f"✓ annexure_index.csv ({len(rows)} items, sha256 ke saath)")
+    print(f"✓ annexure_index.csv ({len(rows)} items, full SHA-256 fingerprints; not chain-of-custody proof)")
     print(f"✓ complaint_ncrp.md (EN + HI)  · complaint_email.html  · complaint_email.eml")
     print(f"✓ To: {', '.join(tos)}")
 
