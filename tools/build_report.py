@@ -213,8 +213,9 @@ def main():
     rows = annexure_rows()
 
     # annexure csv
+    fieldnames = list(rows[0].keys()) if rows else ['file', 'sha256', 'note']
     with open(CASE / 'annexure_index.csv', 'w', newline='', encoding='utf-8') as fh:
-        wr = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
+        wr = csv.DictWriter(fh, fieldnames=fieldnames)
         wr.writeheader(); wr.writerows(rows)
 
     (CASE / 'entities.json').write_text(json.dumps(ents, ensure_ascii=False, indent=1), encoding='utf-8')
@@ -236,7 +237,14 @@ def main():
         user, pwd = os.environ.get('SMTP_USER'), os.environ.get('SMTP_PASS')
         if not (user and pwd):
             print('! --send ke liye SMTP_USER / SMTP_PASS env chahiye (app password). Abhi sirf .eml bana hai.'); return
-        msg['From'] = user; msg.replace_header('To', ', '.join(tos)) if 'To' in msg else msg['To']
+        if 'From' in msg:
+            msg.replace_header('From', user)
+        else:
+            msg['From'] = user
+        if 'To' in msg:
+            msg.replace_header('To', ', '.join(tos))
+        else:
+            msg['To'] = ', '.join(tos)
         ctx = ssl.create_default_context()
         with smtplib.SMTP_SSL(host, port, context=ctx) as s:
             s.login(user, pwd); s.send_message(msg)

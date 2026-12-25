@@ -280,15 +280,17 @@ fun AirGapLinkCheckerScreen(
                                         isLoadingPage = false
                                     }
                                     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                                        val targetUrl = request?.url?.toString() ?: ""
-                                        // Intercept external intent schemes or apk downloads
-                                        if (targetUrl.startsWith("intent:") ||
-                                            targetUrl.startsWith("upi:") ||
-                                            targetUrl.startsWith("whatsapp:") ||
-                                            targetUrl.endsWith(".apk")
-                                        ) {
+                                        val uri = request?.url ?: return true
+                                        val scheme = uri.scheme?.lowercase() ?: ""
+                                        val path = uri.path?.lowercase() ?: ""
+                                        // Allow only http/https navigation and block APK downloads regardless of casing or query params
+                                        if (scheme != "http" && scheme != "https") {
                                             blockedRedirectCount++
-                                            return true // Block external launch to protect user device!
+                                            return true
+                                        }
+                                        if (path.endsWith(".apk")) {
+                                            blockedRedirectCount++
+                                            return true
                                         }
                                         return false
                                     }

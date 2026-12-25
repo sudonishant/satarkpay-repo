@@ -7,7 +7,7 @@
 
 [![Heuristic Rules](https://img.shields.io/badge/Screening-Local%20Heuristic%20Rules-00F2FE?style=for-the-badge&logo=android)](app/satarkpay-android/)
 [![Air-Gap Sandbox](https://img.shields.io/badge/Air--Gap-Zero--Trust%20Link%20Sandbox-10B981?style=for-the-badge)](app/satarkpay-android/)
-[![SEBI Sangyan](https://img.shields.io/badge/SEBI%20%C3%97%20NSDL-SANGYAN%202026-F59E0B?style=for-the-badge)](SatarkPay_SANGYAN_Final.pptx)
+[![SEBI Sangyan](https://img.shields.io/badge/SEBI%20%C3%97%20NSDL-SANGYAN%202026-F59E0B?style=for-the-badge)](https://satarkpay.neeshant.in)
 [![License: MIT](https://img.shields.io/badge/License-MIT-6366F1?style=for-the-badge)](LICENSE)
 
 <br/>
@@ -29,10 +29,8 @@
 
 <br/>
 
-**[▶ Open Live Web App](https://sudonishant.github.io/satarkpay-repo/webapp/)** ·
+**[▶ Open Live Web App](https://satarkpay.neeshant.in/)** ·
 **[📱 Download Android APK (SatarkPay v2.1 English)](https://github.com/sudonishant/satarkpay-repo/releases)** ·
-**[📊 Hackathon Pitch Deck](SatarkPay_SANGYAN_Final.pptx)** ·
-**[🎥 Demo Video](assets/demo/SatarkPay_Demo.mp4)** ·
 **[💻 Android Source](app/satarkpay-android/)**
 
 </div>
